@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimiter } from "@/lib/redis";
 import { createInterviewSessionSchema } from "@/lib/validations/interviewSession";
 import { generatePersonalizedInterviewPlan } from "@/lib/ragEngine";
-
+import { createEngineSession, getEngineWsUrl } from "@/lib/aiEngine";
 // Helper to filter or balance questions from Interview Plan based on selected Interview Type
 function selectQuestionsForSession(allQuestions = [], interviewType = "MIXED", count = 5) {
   if (!allQuestions || allQuestions.length === 0) return [];
@@ -181,11 +181,38 @@ export async function POST(req) {
       },
     });
 
+    let engineSession;
+    try {
+      engineSession = await createEngineSession({
+        sessionId: newSession.id,
+        interviewType,
+        difficulty: difficulty || profile.targetRole?.difficulty || "MEDIUM",
+        durationMinutes: totalDurationMinutes,
+        selectedQuestions,
+        targetRole: profile.targetRole,
+        resumeText: profile.resumeAnalysis?.rawText || "",
+        consentStoreAudio: false,
+      });
+    } catch (engineErr) {
+      await prisma.interviewSession.delete({ where: { id: newSession.id } }).catch(() => {});
+      return NextResponse.json(
+        {
+          error:
+            engineErr.message ||
+            "AI Interview Engine is unavailable. Ensure uvicorn is running on AI_ENGINE_URL.",
+        },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       message: "Interview session configured and initialized successfully!",
       sessionId: newSession.id,
       session: newSession,
+      wsUrl: getEngineWsUrl(engineSession.ws_url),
+      sessionToken: engineSession.session_token,
+      firstQuestion: engineSession.first_question,
     });
   } catch (error) {
     console.error("Error creating interview session:", error);

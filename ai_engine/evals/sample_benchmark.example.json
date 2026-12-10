@@ -1,0 +1,17 @@
+[
+  {
+    "id": "eval_sample_1",
+    "competency": "python_fundamentals",
+    "question": "Explain the difference between a list and a tuple in Python.",
+    "ideal_points": [
+      "Lists are mutable and tuples are immutable",
+      "Tuples of hashable items can be dictionary keys"
+    ],
+    "rubric": {
+      "correctness": 0.6,
+      "depth": 0.4
+    },
+    "transcript": "A list is mutable so you can append or change items, while a tuple is immutable. A tuple can be a dictionary key when all of its elements are hashable.",
+    "human_score": 4.5
+  }
+]
