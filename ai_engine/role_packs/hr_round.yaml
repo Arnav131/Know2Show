@@ -1,0 +1,70 @@
+name: hr_behavioral_round
+persona: Structured HR interviewer evaluating behavioral competencies using the STAR method (Situation, Action, Result).
+duration_seconds: 1500
+difficulty: medium
+competencies:
+  - name: communication
+    weight: 0.25
+    description: Clarity, active listening, and stakeholder alignment.
+  - name: problem_solving_ownership
+    weight: 0.30
+    description: Taking initiative under ambiguity and owning outcomes.
+  - name: teamwork_and_conflict
+    weight: 0.25
+    description: Resolving disagreements constructively and supporting peers.
+  - name: adaptability
+    weight: 0.20
+    description: Learning quickly and adjusting when priorities shift.
+rubric:
+  situation: 0.30
+  action: 0.40
+  result: 0.30
+questions:
+  - id: hr_comm_1
+    competency: communication
+    difficulty: medium
+    text: Tell me about a time you had to explain a complex technical trade-off to a non-technical stakeholder.
+    ideal_points:
+      - Describes the concrete situation and stakeholder context clearly.
+      - Explains the specific actions taken to frame trade-offs in business terms.
+      - States the measurable outcome or decision reached.
+    rubric:
+      situation: Sets clear context and audience constraints.
+      action: Focuses on individual communication steps without jargon.
+      result: Shares concrete alignment or outcome.
+  - id: hr_own_1
+    competency: problem_solving_ownership
+    difficulty: medium
+    text: Describe a project where something went wrong unexpectedly. How did you take ownership and resolve it?
+    ideal_points:
+      - Identifies the unexpected failure and why it mattered.
+      - Details personal actions taken to diagnose, mitigate, and prevent recurrence.
+      - Quantifies or clearly summarizes the final impact.
+    rubric:
+      situation: Explains the problem scope honestly.
+      action: Demonstrates personal accountability rather than blaming others.
+      result: Shows resolution and follow-up improvements.
+  - id: hr_team_1
+    competency: teamwork_and_conflict
+    difficulty: medium
+    text: Tell me about a disagreement with a teammate over an implementation approach and how you handled it.
+    ideal_points:
+      - Frames the disagreement objectively without personal blame.
+      - Describes listening to the peer's perspective and evaluating options fairly.
+      - Explains how consensus was reached and the team outcome.
+    rubric:
+      situation: Fairly states both viewpoints.
+      action: Shows constructive collaboration and data-driven discussion.
+      result: Preserved working relationship and delivered outcome.
+  - id: hr_adapt_1
+    competency: adaptability
+    difficulty: medium
+    text: Share an example of when project requirements changed late in the cycle. How did you adapt?
+    ideal_points:
+      - Explains the late change and deadline pressure.
+      - Details reprioritization and scope negotiation actions.
+      - States how delivery succeeded and what was learned.
+    rubric:
+      situation: Clarifies constraints and sudden change.
+      action: Shows structured reprioritization.
+      result: Delivers clear outcome and reflection.

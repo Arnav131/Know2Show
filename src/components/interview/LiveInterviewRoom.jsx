@@ -61,6 +61,9 @@ export default function LiveInterviewRoom({ initialSession }) {
     initialSession?.feedbackSummary || null
   );
   const [showHistory, setShowHistory] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [isVoiceStreaming, setIsVoiceStreaming] = useState(false);
+  const [isKokoroSpeaking, setIsKokoroSpeaking] = useState(false);
 
   // Per-question timer
   const [questionSeconds, setQuestionSeconds] = useState(0);
@@ -68,6 +71,18 @@ export default function LiveInterviewRoom({ initialSession }) {
 
   const videoRef = useRef(null);
   const answerTextareaRef = useRef(null);
+  const wsRef = useRef(null);
+  const wsSeqRef = useRef(0);
+  const lastSeqRef = useRef(0);
+  const isCompleteRef = useRef(initialSession?.status === "COMPLETED");
+  const audioQueueRef = useRef([]);
+  const isPlayingAudioRef = useRef(false);
+  const activeAudioRef = useRef(null);
+  const fallbackSpeakTimerRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const processorRef = useRef(null);
+  const micSourceRef = useRef(null);
+  const initialQuestionSpokenRef = useRef(false);
 
   // Hardware hook
   const {
@@ -155,16 +170,285 @@ export default function LiveInterviewRoom({ initialSession }) {
     return () => clearInterval(interval);
   }, [timerActive, isComplete]);
 
-  // Speak initial question on entry or when activeQuestion changes
-  useEffect(() => {
-    if (activeQuestion?.questionText && !isComplete) {
-      const introText = activeQuestion.isFollowUp
-        ? `Let me probe deeper into this. ${activeQuestion.questionText}`
-        : `Question ${currentQuestionIndex + 1}. ${activeQuestion.questionText}`;
-
-      speakText(introText);
+  // Helper: downsample Float32 audio to 16 kHz Int16 PCM bytes
+  const float32To16kPcm16 = (input, inputSampleRate) => {
+    let samples = input;
+    if (inputSampleRate !== 16000 && inputSampleRate > 16000) {
+      const ratio = inputSampleRate / 16000;
+      const newLength = Math.max(1, Math.floor(input.length / ratio));
+      const downsampled = new Float32Array(newLength);
+      for (let i = 0; i < newLength; i++) {
+        downsampled[i] = input[Math.floor(i * ratio)];
+      }
+      samples = downsampled;
     }
-  }, [activeQuestion, currentQuestionIndex, isComplete, speakText]);
+    const pcm = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      const clamped = Math.max(-1, Math.min(1, samples[i]));
+      pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    }
+    return pcm.buffer;
+  };
+
+  const stopVoiceStream = (sendEndEvent = true) => {
+    if (processorRef.current) {
+      processorRef.current.disconnect();
+      processorRef.current.onaudioprocess = null;
+      processorRef.current = null;
+    }
+    if (micSourceRef.current) {
+      micSourceRef.current.disconnect();
+      micSourceRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setIsVoiceStreaming(false);
+
+    if (sendEndEvent && wsRef.current?.readyState === WebSocket.OPEN) {
+      setIsSubmitting(true);
+      wsRef.current.send(
+        JSON.stringify({
+          type: "answer.end",
+          session_id: session.id,
+          seq: ++wsSeqRef.current,
+          data: {},
+        })
+      );
+    }
+  };
+
+  const stopKokoroPlayback = () => {
+    audioQueueRef.current = [];
+    isPlayingAudioRef.current = false;
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
+      activeAudioRef.current = null;
+    }
+    setIsKokoroSpeaking(false);
+  };
+
+  const playNextKokoroChunk = () => {
+    if (isPlayingAudioRef.current || audioQueueRef.current.length === 0) {
+      return;
+    }
+    const blob = audioQueueRef.current.shift();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    activeAudioRef.current = audio;
+    isPlayingAudioRef.current = true;
+    setIsKokoroSpeaking(true);
+
+    const advance = () => {
+      URL.revokeObjectURL(url);
+      activeAudioRef.current = null;
+      isPlayingAudioRef.current = false;
+      if (audioQueueRef.current.length > 0) {
+        playNextKokoroChunk();
+      } else {
+        setIsKokoroSpeaking(false);
+      }
+    };
+    audio.onended = advance;
+    audio.onerror = advance;
+    audio.play().catch(advance);
+  };
+
+  // Sync completion report populated by webhook (or fallback sync-report)
+  const handleEngineCompleted = async () => {
+    try {
+      let updatedSession = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await fetch(`/api/interview/session?id=${session.id}`, {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (data.success && data.session?.status === "COMPLETED") {
+          updatedSession = data.session;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+
+      if (!updatedSession) {
+        const syncRes = await fetch("/api/interview/sync-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: session.id }),
+        });
+        const syncData = await syncRes.json();
+        if (syncData.success && syncData.session) {
+          updatedSession = syncData.session;
+        }
+      }
+
+      if (updatedSession) {
+        setSession(updatedSession);
+        if (Array.isArray(updatedSession.transcript)) {
+          setTranscriptHistory(updatedSession.transcript);
+        }
+        if (updatedSession.feedbackSummary) {
+          setFeedbackSummary(updatedSession.feedbackSummary);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch completed report:", err);
+    } finally {
+      isCompleteRef.current = true;
+      setIsSubmitting(false);
+      setIsComplete(true);
+      stopVoiceStream(false);
+      stopRecording();
+      stopMedia();
+    }
+  };
+
+  // Connect WebSocket to AI Interview Engine
+  useEffect(() => {
+    if (!session?.id || isCompleteRef.current) return undefined;
+
+    let cancelled = false;
+    let reconnectTimer = null;
+
+    const connectWs = async () => {
+      try {
+        const tokenRes = await fetch(
+          `/api/interview/engine-token?sessionId=${encodeURIComponent(session.id)}`,
+          { cache: "no-store" }
+        );
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.success) {
+          throw new Error(tokenData.error || "Unable to connect to AI Engine.");
+        }
+        if (cancelled) return;
+
+        const sep = tokenData.wsUrl.includes("?") ? "&" : "?";
+        const lastSeqQuery =
+          lastSeqRef.current > 0 ? `&last_seq=${lastSeqRef.current}` : "";
+        const ws = new WebSocket(
+          `${tokenData.wsUrl}${sep}token=${encodeURIComponent(tokenData.sessionToken)}${lastSeqQuery}`
+        );
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (!cancelled) {
+            setWsConnected(true);
+            setSubmissionError("");
+          }
+        };
+
+        ws.onmessage = (event) => {
+          if (cancelled) return;
+
+          if (event.data instanceof Blob) {
+            if (fallbackSpeakTimerRef.current) {
+              clearTimeout(fallbackSpeakTimerRef.current);
+              fallbackSpeakTimerRef.current = null;
+            }
+            cancelSpeech();
+            audioQueueRef.current.push(event.data);
+            playNextKokoroChunk();
+            return;
+          }
+
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+
+          if (typeof msg.seq === "number") {
+            lastSeqRef.current = Math.max(lastSeqRef.current, msg.seq);
+          }
+
+          if (msg.type === "question.text") {
+            const qData = msg.data || {};
+            const nextQuestion = {
+              id: qData.question_id || `q_${Date.now()}`,
+              category: String(qData.competency || "GENERAL").toUpperCase(),
+              focusTopic: String(qData.competency || "Core").replace(/_/g, " "),
+              difficulty: session?.difficulty || "MEDIUM",
+              questionText: qData.text,
+              isFollowUp: Boolean(qData.is_follow_up),
+            };
+            setActiveQuestion(nextQuestion);
+            setAnswerDraft("");
+            resetTranscript();
+            setQuestionSeconds(0);
+            setIsSubmitting(false);
+
+            if (!initialQuestionSpokenRef.current || qData.is_follow_up || msg.seq > 3) {
+              initialQuestionSpokenRef.current = true;
+              if (fallbackSpeakTimerRef.current) {
+                clearTimeout(fallbackSpeakTimerRef.current);
+              }
+              const spokenPrompt = qData.is_follow_up
+                ? `Let me probe deeper. ${qData.text}`
+                : qData.text;
+              fallbackSpeakTimerRef.current = setTimeout(() => {
+                if (!isPlayingAudioRef.current && audioQueueRef.current.length === 0) {
+                  speakText(spokenPrompt);
+                }
+              }, 650);
+            }
+          } else if (msg.type === "transcript.final") {
+            stopVoiceStream(false);
+            if (msg.data?.text) {
+              setAnswerDraft(msg.data.text);
+            }
+            setIsSubmitting(true);
+          } else if (msg.type === "error") {
+            setSubmissionError(msg.data?.message || "AI Engine error.");
+            setIsSubmitting(false);
+          } else if (msg.type === "session.completed") {
+            handleEngineCompleted();
+          }
+        };
+
+        ws.onerror = () => {
+          if (!cancelled) {
+            setWsConnected(false);
+          }
+        };
+
+        ws.onclose = () => {
+          if (wsRef.current === ws) {
+            wsRef.current = null;
+          }
+          if (!cancelled) {
+            setWsConnected(false);
+            if (!isCompleteRef.current) {
+              reconnectTimer = setTimeout(connectWs, 1500);
+            }
+          }
+        };
+      } catch (err) {
+        if (!cancelled) {
+          setSubmissionError(err.message || "WebSocket connection failed.");
+          if (!isCompleteRef.current) {
+            reconnectTimer = setTimeout(connectWs, 2500);
+          }
+        }
+      }
+    };
+
+    connectWs();
+
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (fallbackSpeakTimerRef.current) clearTimeout(fallbackSpeakTimerRef.current);
+      stopVoiceStream(false);
+      stopKokoroPlayback();
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id]);
 
   // Format seconds to mm:ss
   const formatTime = (totalSeconds) => {
@@ -175,6 +459,49 @@ export default function LiveInterviewRoom({ initialSession }) {
       .padStart(2, "0")}`;
   };
 
+  // Submit answer over real-time WebSocket
+  const sendAnswerOverWs = (answerText) => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      setSubmissionError("WebSocket is reconnecting. Please wait a moment and retry.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmissionError("");
+    if (isVoiceStreaming) {
+      stopVoiceStream(false);
+    }
+    stopListening();
+    cancelSpeech();
+    stopKokoroPlayback();
+
+    setTranscriptHistory((prev) => [
+      ...prev,
+      {
+        turnIndex: prev.length + 1,
+        questionId: activeQuestion?.id || `q_${prev.length + 1}`,
+        questionText: activeQuestion?.questionText || "",
+        category: activeQuestion?.category || "GENERAL",
+        candidateAnswer: answerText,
+        timeTakenSeconds: questionSeconds,
+        score: "—",
+        feedback: "Evaluated by AI Engine (full breakdown unlocked on completion).",
+      },
+    ]);
+    if (!activeQuestion?.isFollowUp) {
+      setCurrentQuestionIndex((prev) => prev + 1);
+    }
+
+    wsRef.current.send(
+      JSON.stringify({
+        type: "answer.text",
+        session_id: session.id,
+        seq: ++wsSeqRef.current,
+        data: { text: answerText },
+      })
+    );
+  };
+
   // Handle Answer Submission
   const handleSubmitAnswer = async () => {
     const finalAnswer = answerDraft.trim();
@@ -182,138 +509,70 @@ export default function LiveInterviewRoom({ initialSession }) {
       setSubmissionError("Please speak or write your answer before submitting.");
       return;
     }
-
-    try {
-      setIsSubmitting(true);
-      setSubmissionError("");
-      stopListening();
-      cancelSpeech();
-
-      const payload = {
-        sessionId: session.id,
-        questionId: activeQuestion.id,
-        answerText: finalAnswer,
-        timeTakenSeconds: questionSeconds,
-      };
-
-      const res = await fetch("/api/interview/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to evaluate answer.");
-      }
-
-      // Update transcript history
-      if (data.transcript) {
-        setTranscriptHistory(data.transcript);
-      }
-
-      // Reset local answer draft & timer
-      setAnswerDraft("");
-      resetTranscript();
-      setQuestionSeconds(0);
-
-      // Check if session completed
-      if (data.isComplete) {
-        setIsComplete(true);
-        setFeedbackSummary(data.feedbackSummary);
-        stopRecording();
-        stopMedia();
-        speakText(
-          "Great job! That concludes all questions for this session. I have compiled your executive interview report."
-        );
-      } else {
-        // Transition to next question or follow-up
-        if (data.nextQuestion) {
-          setActiveQuestion(data.nextQuestion);
-          setCurrentQuestionIndex(data.currentQuestionIndex);
-        }
-      }
-    } catch (err) {
-      console.error("Submission error:", err);
-      setSubmissionError(err.message || "Error submitting answer.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    sendAnswerOverWs(finalAnswer);
   };
 
   // Handle Skip Question
   const handleSkipQuestion = async () => {
     if (isSubmitting) return;
-
-    try {
-      setIsSubmitting(true);
-      setSubmissionError("");
-      stopListening();
-      cancelSpeech();
-
-      const payload = {
-        sessionId: session.id,
-        questionId: activeQuestion.id,
-        answerText: "[Candidate opted to skip this question]",
-        timeTakenSeconds: questionSeconds,
-      };
-
-      const res = await fetch("/api/interview/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to process skipped question.");
-      }
-
-      if (data.transcript) {
-        setTranscriptHistory(data.transcript);
-      }
-
-      setAnswerDraft("");
-      resetTranscript();
-      setQuestionSeconds(0);
-
-      if (data.isComplete) {
-        setIsComplete(true);
-        setFeedbackSummary(data.feedbackSummary);
-        stopRecording();
-        stopMedia();
-        speakText(
-          "That concludes all questions for this session. I have compiled your executive interview report."
-        );
-      } else {
-        if (data.nextQuestion) {
-          setActiveQuestion(data.nextQuestion);
-          setCurrentQuestionIndex(data.currentQuestionIndex);
-        }
-      }
-    } catch (err) {
-      console.error("Skip error:", err);
-      setSubmissionError(err.message || "Error skipping question.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    sendAnswerOverWs("[Candidate opted to skip this question]");
   };
 
-  // Toggle voice recording
-  const handleToggleVoice = () => {
+  // Toggle voice streaming (16 kHz mono PCM16 over WebSocket -> Silero VAD + Faster-Whisper)
+  const handleToggleVoice = async () => {
+    if (isVoiceStreaming) {
+      stopVoiceStream(true);
+      return;
+    }
     if (isListening) {
       stopListening();
-    } else {
-      cancelSpeech();
+      return;
+    }
+
+    cancelSpeech();
+    stopKokoroPlayback();
+
+    if (stream && wsRef.current?.readyState === WebSocket.OPEN) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx({ sampleRate: 16000 });
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+        const source = audioCtx.createMediaStreamSource(stream);
+        const processor = audioCtx.createScriptProcessor(2048, 1, 1);
+
+        processor.onaudioprocess = (event) => {
+          if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+          const floatSamples = event.inputBuffer.getChannelData(0);
+          const pcmBuffer = float32To16kPcm16(floatSamples, audioCtx.sampleRate);
+          wsRef.current.send(pcmBuffer);
+        };
+
+        source.connect(processor);
+        processor.connect(audioCtx.destination);
+        audioCtxRef.current = audioCtx;
+        micSourceRef.current = source;
+        processorRef.current = processor;
+        setIsVoiceStreaming(true);
+        setSubmissionError("");
+        return;
+      } catch (err) {
+        console.warn("PCM stream fallback to browser STT:", err);
+      }
+    }
+
+    if (sttSupported) {
       startListening();
+    } else {
+      setSubmissionError("Microphone stream unavailable; please type your answer.");
     }
   };
 
   // Replay AI Question Voice
   const handleReplayQuestion = () => {
     if (activeQuestion?.questionText) {
+      stopKokoroPlayback();
       speakText(activeQuestion.questionText);
     }
   };
@@ -363,6 +622,20 @@ export default function LiveInterviewRoom({ initialSession }) {
             </Link>
             <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider text-[#6B635B] bg-[#EFECE4] px-2 py-0.5 rounded border border-[#E2DDD3]">
               ROUND: {session?.interviewType || "MIXED"}
+            </span>
+            <span
+              className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border ${
+                wsConnected
+                  ? "bg-[#E6F4EA] text-[#137333] border-[#CEEAD6]"
+                  : "bg-[#FEF7E0] text-[#B06000] border-[#FEEFC3]"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  wsConnected ? "bg-[#137333]" : "bg-[#B06000] animate-pulse"
+                }`}
+              />
+              {wsConnected ? "ENGINE LIVE" : "CONNECTING"}
             </span>
           </div>
 
@@ -453,7 +726,7 @@ export default function LiveInterviewRoom({ initialSession }) {
 
             {/* AI Voice Synthesis / Audio Bar */}
             <div className="pt-2 border-t border-[#E2DDD3]/60 flex items-center justify-between">
-              {isSpeaking ? (
+              {isSpeaking || isKokoroSpeaking ? (
                 <div className="flex items-center gap-2 py-1 px-3 bg-[#EFECE4] border border-[#E2DDD3] rounded-md text-[11px] font-mono text-[#211A16] w-full justify-between">
                   <div className="flex items-center gap-2">
                     {/* Restrained audio waveform bars */}
@@ -463,11 +736,16 @@ export default function LiveInterviewRoom({ initialSession }) {
                       <span className="w-1 bg-[#211A16] h-2.5 animate-pulse rounded-full delay-150" />
                       <span className="w-1 bg-[#211A16] h-1.5 animate-pulse rounded-full delay-100" />
                     </div>
-                    <span className="italic">AI speaking prompt...</span>
+                    <span className="italic">
+                      {isKokoroSpeaking ? "Kokoro AI speaking..." : "AI speaking prompt..."}
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={cancelSpeech}
+                    onClick={() => {
+                      cancelSpeech();
+                      stopKokoroPlayback();
+                    }}
                     className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] hover:text-[#211A16]"
                   >
                     MUTE
@@ -562,7 +840,7 @@ export default function LiveInterviewRoom({ initialSession }) {
               <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between z-10">
                 <div className="flex items-center gap-1.5 bg-[#211A16]/85 backdrop-blur-sm px-2.5 py-1 rounded text-[10px] font-mono uppercase tracking-wider text-[#F7F5F0]">
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${isListening
+                    className={`w-1.5 h-1.5 rounded-full ${isListening || isVoiceStreaming
                         ? "bg-[#9B2C2C] animate-pulse"
                         : audioEnabled
                           ? "bg-[#2A6A4E]"
@@ -570,8 +848,8 @@ export default function LiveInterviewRoom({ initialSession }) {
                       }`}
                   />
                   <span>
-                    {isListening
-                      ? "Recording Voice"
+                    {isListening || isVoiceStreaming
+                      ? "Streaming Voice"
                       : audioEnabled
                         ? "Mic Active"
                         : "Mic Muted"}
@@ -630,16 +908,16 @@ export default function LiveInterviewRoom({ initialSession }) {
                 CANDIDATE RESPONSE
               </span>
 
-              {sttSupported && (
+              {(Boolean(stream && wsConnected) || sttSupported) && (
                 <button
                   type="button"
                   onClick={handleToggleVoice}
-                  className={`px-3 py-1.5 rounded-md text-[11px] font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all ${isListening
+                  className={`px-3 py-1.5 rounded-md text-[11px] font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all ${isListening || isVoiceStreaming
                       ? "bg-[#9B2C2C] text-white border border-[#9B2C2C]"
                       : "bg-[#211A16] text-[#F7F5F0] hover:bg-[#352B25] border border-[#211A16]"
                     }`}
                 >
-                  {isListening ? (
+                  {isListening || isVoiceStreaming ? (
                     <>
                       <Square className="w-3 h-3 fill-current" />
                       <span>STOP RECORDING</span>
@@ -655,12 +933,14 @@ export default function LiveInterviewRoom({ initialSession }) {
             </div>
 
             {/* Live Streaming Audio Indicator */}
-            {isListening && (
+            {(isListening || isVoiceStreaming) && (
               <div className="p-2.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-md text-xs text-[#211A16] flex items-center justify-between">
                 <span className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#9B2C2C] animate-ping" />
                   <span className="font-mono text-[11px]">
-                    Transcribing speech...
+                    {isVoiceStreaming
+                      ? "Streaming 16kHz audio to Silero VAD + Whisper..."
+                      : "Transcribing speech..."}
                   </span>
                 </span>
                 <span className="text-[11px] font-mono text-[#6B635B] italic max-w-[200px] truncate">

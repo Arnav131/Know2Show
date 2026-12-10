@@ -1,0 +1,80 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: interview-engine-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  question_bank_mcp:
+    build: .
+    container_name: interview-engine-mcp-question-bank
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_servers.question_bank",
+        "--transport",
+        "streamable-http",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8001"
+      ]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+    ports:
+      - "8001:8001"
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+  resume_mcp:
+    build: .
+    container_name: interview-engine-mcp-resume
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_servers.resume",
+        "--transport",
+        "streamable-http",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8002"
+      ]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+    ports:
+      - "8002:8002"
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+  interview_engine:
+    build: .
+    container_name: interview-engine-api
+    env_file:
+      - .env
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      SQLITE_DB_PATH: /app/data/interview_engine.db
+      AUDIO_STORAGE_DIR: /app/audio_recordings
+      QUESTION_BANK_MCP_URL: http://question_bank_mcp:8001/mcp
+      RESUME_MCP_URL: http://resume_mcp:8002/mcp
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./role_packs:/app/role_packs:ro
+    depends_on:
+      - qdrant
+      - question_bank_mcp
+      - resume_mcp
+    restart: unless-stopped

@@ -1,0 +1,85 @@
+name: python_developer
+persona: Senior Python backend engineer conducting a structured, fair technical interview.
+duration_seconds: 1800
+difficulty: medium
+competencies:
+  - name: python_fundamentals
+    weight: 0.25
+    description: Core Python data model, mutability, memory, and scoping.
+  - name: concurrency
+    weight: 0.20
+    description: Asyncio, threading, multiprocessing, and the GIL.
+  - name: data_structures
+    weight: 0.20
+    description: Built-in containers, complexity trade-offs, and hashing.
+  - name: testing_and_typing
+    weight: 0.15
+    description: Pytest patterns, mocking boundaries, and static typing.
+  - name: api_design
+    weight: 0.20
+    description: FastAPI, Pydantic validation, error handling, and persistence.
+rubric:
+  correctness: 0.50
+  depth: 0.30
+  clarity: 0.20
+questions:
+  - id: py_fund_1
+    competency: python_fundamentals
+    difficulty: medium
+    text: Explain the difference between a list and a tuple in Python, including when a tuple can be used as a dictionary key.
+    ideal_points:
+      - Lists are mutable sequences while tuples are immutable sequences.
+      - Tuples can be dictionary keys only when all of their elements are hashable.
+      - Immutability makes tuples safer for fixed records and enables hash caching when elements are hashable.
+    rubric:
+      correctness: Distinguishes mutability and hashability accurately.
+      depth: Explains nested unhashable elements inside a tuple.
+      clarity: Uses a clear example.
+  - id: py_conc_1
+    competency: concurrency
+    difficulty: medium
+    text: How do you decide between asyncio, threading, and multiprocessing for a Python backend service?
+    ideal_points:
+      - Asyncio fits high-concurrency I/O-bound workloads on a single event loop without blocking calls.
+      - Threading works for blocking I/O libraries where the GIL is released during I/O wait.
+      - Multiprocessing bypasses the GIL for CPU-bound tasks using separate processes and memory spaces.
+    rubric:
+      correctness: Matches workload type (I/O vs CPU) to the right concurrency model.
+      depth: Mentions the GIL and blocking the event loop.
+      clarity: Contrasts trade-offs concisely.
+  - id: py_ds_1
+    competency: data_structures
+    difficulty: medium
+    text: How does a Python dict work under the hood, and what happens if a key's hash or equality implementation is broken?
+    ideal_points:
+      - Python dict uses an open-addressing hash table storing hashes, keys, and values.
+      - Average lookup is O(1), degrading toward O(n) on heavy hash collisions.
+      - Equal objects must have equal hashes; mutating a key's hashable state breaks lookup.
+    rubric:
+      correctness: Explains hash table lookup and the hash/equality contract.
+      depth: Mentions O(1) average vs O(n) collision behavior or compact dict layout.
+      clarity: Explains consequences clearly.
+  - id: py_test_1
+    competency: testing_and_typing
+    difficulty: easy
+    text: How would you test a function that calls an external HTTP API without hitting the real network?
+    ideal_points:
+      - Inject an HTTP client or transport boundary (such as httpx.MockTransport) or mock at the boundary.
+      - Verify both success payloads and failure cases like timeouts or HTTP 429/500 responses.
+      - Assert the outbound request contract (headers, URL, body) as well as returned values.
+    rubric:
+      correctness: Isolates external network I/O using dependency injection or boundary mocks.
+      depth: Covers error paths and request assertions.
+      clarity: Explains structure cleanly.
+  - id: py_api_1
+    competency: api_design
+    difficulty: medium
+    text: In FastAPI, how do you validate incoming payloads, enforce auth cleanly, and avoid blocking the async event loop?
+    ideal_points:
+      - Use Pydantic models for request/response schema validation and clear 422 errors.
+      - Enforce authentication via FastAPI dependencies (Depends) on protected routes.
+      - Keep handlers non-blocking by using async I/O or offloading CPU/sync work to a thread pool.
+    rubric:
+      correctness: Uses Pydantic, Depends, and non-blocking I/O correctly.
+      depth: Distinguishes sync vs async route execution in FastAPI.
+      clarity: Connects design choices to reliability.
