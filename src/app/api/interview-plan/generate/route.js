@@ -34,6 +34,11 @@ export async function POST(req) {
       }
     }
 
+    const body = await req.json().catch(() => ({}));
+    const overrideFocusTopics = Array.isArray(body?.overrideFocusTopics)
+      ? body.overrideFocusTopics
+      : [];
+
     // Fetch full candidate context from Prisma database
     const profile = await prisma.profile.findUnique({
       where: { userId },
@@ -62,13 +67,28 @@ export async function POST(req) {
       );
     }
 
+    // Exclude questions already asked in recent sessions so regenerating yields fresh questions
+    const recentSessions = await prisma.interviewSession.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { selectedQuestions: true },
+    });
+    const excludeQuestions = recentSessions.flatMap((s) =>
+      Array.isArray(s.selectedQuestions)
+        ? s.selectedQuestions.map((q) => q?.questionText).filter(Boolean)
+        : []
+    );
+
     // Generate personalized interview plan using RAG engine & Gemini LLM
     const generatedPlan = await generatePersonalizedInterviewPlan({
-      candidateProfile: profile,
+      profile,
       targetRole: profile.targetRole,
       resumeAnalysis: profile.resumeAnalysis,
       jdAnalysis: profile.targetRole.jdAnalysis,
       skillGap: profile.targetRole.jdAnalysis?.skillGap || null,
+      overrideFocusTopics: overrideFocusTopics || [],
+      excludeQuestions,
     });
 
     // Validate generated plan structure using Zod schema

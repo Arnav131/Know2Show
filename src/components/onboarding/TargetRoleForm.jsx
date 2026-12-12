@@ -29,7 +29,7 @@ const SUGGESTED_TOPICS = [
   "Concurrency & Threading",
 ];
 
-export default function TargetRoleForm({ data, onChange, errors = {}, onBack, onNext }) {
+export default function TargetRoleForm({ data, onChange, onJdParsed, errors = {}, onBack, onNext }) {
   const [extractedJd, setExtractedJd] = useState(null);
   const [skillGapData, setSkillGapData] = useState(null);
   const [jdSourceName, setJdSourceName] = useState("");
@@ -39,10 +39,13 @@ export default function TargetRoleForm({ data, onChange, errors = {}, onBack, on
     onChange({ ...data, [field]: value });
   };
 
-  const handleJdAnalysisComplete = (parsedJd, skillGap, sourceName) => {
+  const handleJdAnalysisComplete = (parsedJd, skillGap, sourceName, fileMetadata = null) => {
     setExtractedJd(parsedJd);
     setSkillGapData(skillGap);
     setJdSourceName(sourceName);
+    if (onJdParsed) {
+      onJdParsed({ data: parsedJd, skillGap, fileMetadata });
+    }
     applyJdToForm(parsedJd, skillGap);
   };
 

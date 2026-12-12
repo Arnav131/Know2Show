@@ -8,6 +8,25 @@ import { parsedJdSchema } from "@/lib/validations/jd";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
+function synthesizeJdRawText(jd) {
+  if (!jd || typeof jd !== "object") return null;
+  const parts = [];
+  if (jd.roleTitle) parts.push(`Role: ${jd.roleTitle}`);
+  if (jd.companyType || jd.seniorityLevel) {
+    parts.push(`Level & Type: ${jd.seniorityLevel || "MID"} / ${jd.companyType || ""}`);
+  }
+  if (Array.isArray(jd.requiredTechnologies) && jd.requiredTechnologies.length > 0) {
+    parts.push(`Required Technologies: ${jd.requiredTechnologies.join(", ")}`);
+  }
+  if (Array.isArray(jd.responsibilities) && jd.responsibilities.length > 0) {
+    parts.push(`Responsibilities:\n${jd.responsibilities.join("\n")}`);
+  }
+  if (Array.isArray(jd.keyFocusAreas) && jd.keyFocusAreas.length > 0) {
+    parts.push(`Key Focus Areas: ${jd.keyFocusAreas.join(", ")}`);
+  }
+  return parts.length > 0 ? parts.join("\n\n") : null;
+}
+
 export async function POST(req) {
   try {
     const session = await getServerSession(authOptions);
@@ -81,6 +100,9 @@ export async function POST(req) {
 
       fileMetadata.fileName = file.name;
       fileMetadata.fileSize = file.size;
+      if (mimeType === "text/plain" || file.name.endsWith(".txt")) {
+        fileMetadata.rawText = buffer.toString("utf-8");
+      }
 
       // Extract via Gemini Multimodal
       parsedJdData = await analyzeJobDescription({
@@ -110,6 +132,9 @@ export async function POST(req) {
     // Validate with Zod
     const validatedData = parsedJdSchema.safeParse(parsedJdData);
     const finalJd = validatedData.success ? validatedData.data : parsedJdData;
+    if (!fileMetadata.rawText || !fileMetadata.rawText.trim()) {
+      fileMetadata.rawText = synthesizeJdRawText(finalJd);
+    }
 
     // Retrieve user profile & resume analysis for Skill Gap Radar calculation
     let skillGapResult = null;
@@ -191,6 +216,7 @@ export async function POST(req) {
       message: "Job Description analyzed successfully!",
       data: finalJd,
       skillGap: skillGapResult,
+      fileMetadata,
     });
   } catch (error) {
     console.error("Error in POST /api/jd/analyze:", error);

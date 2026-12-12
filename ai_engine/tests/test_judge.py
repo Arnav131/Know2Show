@@ -172,3 +172,46 @@ async def test_judge_prompt_injection_isolated_and_ungrounded_scores_dropped() -
     assert evaluated.verified_scores == []
     assert evaluated.dropped_criteria == ["correctness"]
     assert evaluated.weighted_score == 0.0
+
+
+async def test_judge_includes_prior_follow_ups_to_avoid_repetition() -> None:
+    transcript = "We can walk parentElement pointers up to the root."
+    captured_prompts: list[str] = []
+
+    def inspect_and_reply(msgs) -> AIMessage:
+        captured_prompts.append("\n".join(str(m.content) for m in msgs))
+        return AIMessage(
+            content=json.dumps(
+                {
+                    "scores": [
+                        {
+                            "criterion": "correctness",
+                            "score": 3,
+                            "evidence": "walk parentElement pointers up to the root",
+                        }
+                    ],
+                    "missing_points": ["depth alignment or set space complexity"],
+                    "follow_up": "What is the space complexity if you align depths vs use a Set?",
+                    "confidence": "medium",
+                }
+            )
+        )
+
+    evaluated = await evaluate_answer(
+        question="Find the LCA of two DOM nodes.",
+        ideal_points=["parent traversal", "depth alignment", "time/space complexity"],
+        rubric_weights={"correctness": 1.0},
+        transcript=transcript,
+        asked_prompt="How would you handle nodes at different depths?",
+        prior_follow_ups=[
+            "Find the LCA of two DOM nodes.",
+            "How would you handle nodes at different depths?",
+        ],
+        llm=RunnableLambda(inspect_and_reply),
+    )
+
+    prompt = captured_prompts[0]
+    assert "Active Follow-Up Asked Now:" in prompt
+    assert "Previously Asked Prompts (DO NOT REPEAT OR PARAPHRASE):" in prompt
+    assert "How would you handle nodes at different depths?" in prompt
+    assert evaluated.follow_up == "What is the space complexity if you align depths vs use a Set?"

@@ -202,7 +202,9 @@ export function useSpeechRecognition() {
       };
 
       utterance.onerror = (err) => {
-        console.warn("Speech synthesis error:", err);
+        if (err?.error && err.error !== "interrupted" && err.error !== "canceled") {
+          console.warn("Speech synthesis warning:", err.error);
+        }
         setIsSpeaking(false);
         if (onComplete) onComplete();
       };

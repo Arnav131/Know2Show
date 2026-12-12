@@ -66,3 +66,29 @@ def test_route_table_driven(
         last_weighted_score=score,
     )
     assert route(state) == expected
+
+
+@pytest.mark.parametrize(
+    ("comp_idx", "skip_text", "expected"),
+    [
+        (0, "[Candidate opted to skip this question]", "next_competency"),
+        (1, "skip", "next_competency"),
+        (2, "[Candidate opted to skip this question]", "report"),
+    ],
+)
+def test_route_advances_immediately_on_candidate_skip(
+    comp_idx: int,
+    skip_text: str,
+    expected: RouteDecision,
+) -> None:
+    pack = _make_pack(duration_seconds=1800, num_competencies=3)
+    state = InterviewState(
+        session_id="sess_router_skip",
+        role_pack=pack,
+        current_competency_idx=comp_idx,
+        follow_up_count=0,
+        elapsed_seconds=60.0,
+        last_weighted_score=1.0,
+        latest_answer=skip_text,
+    )
+    assert route(state) == expected

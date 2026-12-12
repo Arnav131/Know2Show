@@ -100,7 +100,7 @@ export default function JdUploadDropzone({ onAnalysisComplete, disabled = false 
 
       setAnalysisStep("Calculating Candidate Skill Gap Radar...");
       if (onAnalysisComplete) {
-        onAnalysisComplete(json.data, json.skillGap, file.name);
+        onAnalysisComplete(json.data, json.skillGap, file.name, json.fileMetadata || null);
       }
     } catch (err) {
       console.error("JD analysis failed:", err);
@@ -135,7 +135,7 @@ export default function JdUploadDropzone({ onAnalysisComplete, disabled = false 
       }
 
       if (onAnalysisComplete) {
-        onAnalysisComplete(json.data, json.skillGap, "Pasted Job Description");
+        onAnalysisComplete(json.data, json.skillGap, "Pasted Job Description", json.fileMetadata || null);
       }
     } catch (err) {
       console.error("JD text analysis failed:", err);

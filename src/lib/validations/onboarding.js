@@ -48,4 +48,6 @@ export const targetRoleSchema = z.object({
 export const onboardingSubmissionSchema = z.object({
   profile: candidateProfileSchema,
   targetRole: targetRoleSchema,
+  resumeAnalysis: z.any().optional().nullable(),
+  jdAnalysis: z.any().optional().nullable(),
 });
