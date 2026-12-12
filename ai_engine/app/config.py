@@ -40,7 +40,11 @@ class Settings(BaseSettings):
     # Storage and vector database
     sqlite_db_path: str = Field(default="data/interview_engine.db")
     qdrant_url: str = Field(default="http://localhost:6333")
+    qdrant_api_key: SecretStr = Field(default=SecretStr(""))
     embedding_model: str = Field(default="BAAI/bge-small-en-v1.5")
+
+    # CORS origins for browser clients (comma-separated URLs or "*")
+    cors_origins: str = Field(default="*")
 
     # Optional MCP server targets (Phase 6)
     question_bank_mcp_url: str | None = Field(default=None)

@@ -8,6 +8,7 @@ from pathlib import Path
 import aiosqlite
 import httpx
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from langchain.mcp.adapter import MCPAdapterTarget
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -65,7 +66,10 @@ def create_app(
         checkpointer = AsyncSqliteSaver(conn, serde=serde)
         await checkpointer.setup()
 
-        qdrant = qdrant_client or create_qdrant_client(cfg.qdrant_url)
+        qdrant = qdrant_client or create_qdrant_client(
+            cfg.qdrant_url,
+            api_key=cfg.qdrant_api_key.get_secret_value(),
+        )
         active_embedder = embedder or get_default_embedder(cfg.embedding_model)
 
         active_judge = judge_fn
@@ -97,6 +101,16 @@ def create_app(
         version="0.1.0",
         description="Standalone REST and WebSocket interview engine.",
         lifespan=lifespan,
+    )
+    allowed_origins = [
+        origin.strip() for origin in cfg.cors_origins.split(",") if origin.strip()
+    ] or ["*"]
+    fastapi_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials="*" not in allowed_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
     fastapi_app.include_router(v1_router)
     fastapi_app.include_router(ws_router)

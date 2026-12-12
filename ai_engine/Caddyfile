@@ -1,0 +1,7 @@
+{$AI_ENGINE_DOMAIN:localhost} {
+	encode gzip
+
+	reverse_proxy interview_engine:8000 {
+		flush_interval -1
+	}
+}

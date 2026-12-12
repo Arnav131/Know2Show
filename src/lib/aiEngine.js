@@ -1,10 +1,13 @@
 import crypto from "crypto";
 
 const ENGINE_URL = (process.env.AI_ENGINE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const ENGINE_PUBLIC_URL = (
+  process.env.AI_ENGINE_PUBLIC_URL || ENGINE_URL
+).replace(/\/$/, "");
 const ENGINE_API_KEY = process.env.AI_ENGINE_API_KEY || process.env.ENGINE_API_KEY || "";
 
 export function getEngineWsUrl(wsPath) {
-  const wsBase = ENGINE_URL.replace(/^http/i, "ws");
+  const wsBase = ENGINE_PUBLIC_URL.replace(/^http/i, "ws");
   return `${wsBase}${wsPath}`;
 }
 
@@ -137,9 +140,17 @@ export function createEngineSession({
       ? "role_packs/hr_round.yaml"
       : "role_packs/python_dev.yaml";
 
+  const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "";
+  const vercelPreviewUrl = process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "";
   const appBase = (
     process.env.APP_BASE_URL ||
     process.env.NEXTAUTH_URL ||
+    vercelProdUrl ||
+    vercelPreviewUrl ||
     "http://127.0.0.1:3000"
   ).replace(/\/$/, "");
 

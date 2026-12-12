@@ -51,13 +51,20 @@ def get_default_embedder(model_name: str | None = None) -> FastEmbedder:
     return FastEmbedder(model_name=model_name)
 
 
-def create_qdrant_client(location: str | None = None) -> QdrantClient:
-    """Create a QdrantClient from ':memory:', a local path, or an HTTP(S) URL."""
-    target = location or get_settings().qdrant_url
+def create_qdrant_client(
+    location: str | None = None,
+    api_key: str | None = None,
+) -> QdrantClient:
+    """Create a QdrantClient from ':memory:', a local path, or an HTTP(S)/Qdrant Cloud URL."""
+    settings = get_settings()
+    target = location or settings.qdrant_url
     if target == ":memory:":
         return QdrantClient(":memory:")
     if target.startswith("http://") or target.startswith("https://"):
-        return QdrantClient(url=target)
+        resolved_key = (
+            api_key if api_key is not None else settings.qdrant_api_key.get_secret_value()
+        ).strip()
+        return QdrantClient(url=target, api_key=resolved_key or None)
     return QdrantClient(path=target)
 
 

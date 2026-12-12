@@ -1,0 +1,86 @@
+services:
+  question_bank_mcp:
+    build: .
+    container_name: interview-engine-mcp-question-bank
+    env_file:
+      - .env
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_servers.question_bank",
+        "--transport",
+        "streamable-http",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8001"
+      ]
+    environment:
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+    volumes:
+      - ./model_cache:/app/.cache
+    restart: unless-stopped
+
+  resume_mcp:
+    build: .
+    container_name: interview-engine-mcp-resume
+    env_file:
+      - .env
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_servers.resume",
+        "--transport",
+        "streamable-http",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8002"
+      ]
+    environment:
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+    volumes:
+      - ./model_cache:/app/.cache
+    restart: unless-stopped
+
+  interview_engine:
+    build: .
+    container_name: interview-engine-api
+    env_file:
+      - .env
+    environment:
+      SQLITE_DB_PATH: /app/data/interview_engine.db
+      AUDIO_STORAGE_DIR: /app/audio_recordings
+      QUESTION_BANK_MCP_URL: http://question_bank_mcp:8001/mcp
+      RESUME_MCP_URL: http://resume_mcp:8002/mcp
+    volumes:
+      - ./data:/app/data
+      - ./audio_recordings:/app/audio_recordings
+      - ./model_cache:/app/.cache
+      - ./role_packs:/app/role_packs:ro
+    depends_on:
+      - question_bank_mcp
+      - resume_mcp
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: interview-engine-caddy
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - interview_engine
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

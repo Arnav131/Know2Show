@@ -144,3 +144,15 @@ def test_resume_session_isolation_and_deletion() -> None:
     beta_hits = get_resume_context("sess_beta", "firmware", client=client, embedder=embedder)
     assert len(beta_hits) == 1
     assert client.count(collection_name=RESUME_COLLECTION, exact=True).count == 1
+
+
+def test_create_qdrant_client_forwards_api_key_for_cloud_url(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    class _FakeClient:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("app.rag.store.QdrantClient", _FakeClient)
+    create_qdrant_client("https://example.qdrant.io:6333", api_key="qdrant-secret")
+    assert captured == {"url": "https://example.qdrant.io:6333", "api_key": "qdrant-secret"}

@@ -30,7 +30,9 @@ def test_settings_masks_secrets_in_repr() -> None:
         _env_file=None,
         groq_api_key=SecretStr("super-secret-groq"),
         engine_api_key=SecretStr("super-secret-api"),
+        qdrant_api_key=SecretStr("super-secret-qdrant"),
     )
     rendered = repr(settings)
     assert "super-secret-groq" not in rendered
     assert "super-secret-api" not in rendered
+    assert "super-secret-qdrant" not in rendered

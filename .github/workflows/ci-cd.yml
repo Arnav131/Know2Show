@@ -1,0 +1,216 @@
+name: Know2Show CI/CD
+
+on:
+  push:
+    branches:
+      - master
+      - Arnav_131
+      - "fix/**"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      deploy_neon:
+        description: "Run Prisma db push against Neon PostgreSQL"
+        type: boolean
+        default: true
+      deploy_vercel:
+        description: "Deploy Next.js frontend/backend via Vercel CLI"
+        type: boolean
+        default: true
+      deploy_oracle:
+        description: "Deploy AI Engine to Oracle Cloud VM over SSH"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-ci:
+    name: Next.js & Prisma CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies (includes prisma generate)
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/know2show_ci
+        run: npm ci
+
+      - name: Run multimodal unit tests
+        run: npm test
+
+      - name: Run ESLint (non-blocking until upstream lint cleanup)
+        continue-on-error: true
+        run: npm run lint
+
+      - name: Verify Prisma + Next.js production build
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/know2show_ci
+          NEXTAUTH_SECRET: ci-placeholder-secret-32-chars-minimum
+          NEXTAUTH_URL: http://127.0.0.1:3000
+        run: npm run build
+
+  ai-engine-ci:
+    name: AI Engine CI (Python, Security, Compose)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai_engine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install native audio libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng libsndfile1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "ai_engine/uv.lock"
+
+      - name: Sync Python environment
+        run: uv sync --frozen --all-extras
+
+      - name: Lint with Ruff
+        run: uv run ruff check app tests
+
+      - name: Security scan with Bandit
+        run: uv run bandit -r app -q
+
+      - name: Run pytest suite
+        run: uv run pytest -q
+
+      - name: Validate Oracle Docker Compose manifest
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.oracle.yml config -q
+
+  deploy-neon:
+    name: Sync Prisma Schema to Neon DB
+    needs: [frontend-ci]
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_neon)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Push Prisma schema to Neon PostgreSQL
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::Skipping Neon schema sync because secrets.DATABASE_URL is not configured."
+            exit 0
+          fi
+          npm ci
+          npx prisma db push
+
+  deploy-oracle:
+    name: Deploy AI Engine to Oracle Cloud VM
+    needs: [ai-engine-ci]
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_oracle)
+    steps:
+      - name: Deploy via SSH to Oracle Cloud VM
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_APP_DIR: ${{ secrets.ORACLE_APP_DIR }}
+          AI_ENGINE_DOMAIN: ${{ secrets.AI_ENGINE_DOMAIN }}
+        run: |
+          if [ -z "$ORACLE_HOST" ] || [ -z "$ORACLE_USER" ] || [ -z "$ORACLE_SSH_KEY" ]; then
+            echo "::notice::Skipping Oracle Cloud deploy because ORACLE_HOST, ORACLE_USER, or ORACLE_SSH_KEY secret is not configured."
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" > ~/.ssh/oracle_deploy_key
+          chmod 600 ~/.ssh/oracle_deploy_key
+          ssh-keyscan -H "$ORACLE_HOST" >> ~/.ssh/known_hosts
+
+          TARGET_DIR="${ORACLE_APP_DIR:-~/Know2Show}"
+          ssh -i ~/.ssh/oracle_deploy_key -o StrictHostKeyChecking=yes "${ORACLE_USER}@${ORACLE_HOST}" bash -s <<EOF
+            set -euo pipefail
+            cd ${TARGET_DIR}
+            git fetch origin master
+            git checkout master
+            git pull --ff-only origin master
+            cd ai_engine
+            docker compose -f docker-compose.oracle.yml up -d --build
+            docker image prune -f
+            for i in \$(seq 1 20); do
+              if docker exec interview-engine-api curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+                echo "AI Engine container healthy"
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "AI Engine healthcheck timed out" >&2
+            docker compose -f docker-compose.oracle.yml logs --tail=60 interview_engine >&2
+            exit 1
+          EOF
+
+      - name: Verify public Oracle HTTPS endpoint (if AI_ENGINE_DOMAIN set)
+        env:
+          AI_ENGINE_DOMAIN: ${{ secrets.AI_ENGINE_DOMAIN }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+        run: |
+          if [ -z "$ORACLE_HOST" ] || [ -z "$AI_ENGINE_DOMAIN" ]; then
+            exit 0
+          fi
+          curl -fsS --retry 5 --retry-delay 5 "https://${AI_ENGINE_DOMAIN}/health"
+
+  deploy-vercel:
+    name: Deploy Frontend to Vercel
+    needs: [frontend-ci, deploy-neon]
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_vercel)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Deploy production build via Vercel CLI
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::notice::Skipping Vercel CLI deploy (VERCEL_TOKEN/ORG_ID/PROJECT_ID not set; Vercel Git integration can auto-deploy master)."
+            exit 0
+          fi
+          npm install --global vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
