@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { Menu, X, LogOut, User as UserIcon, Sparkles } from "lucide-react";
+import { Menu, X, LogOut, User as UserIcon, Target } from "lucide-react";
 
 export function AppNavbar() {
   const pathname = usePathname();
@@ -26,8 +26,11 @@ export function AppNavbar() {
 
   // Close mobile menu when pathname changes
   useEffect(() => {
-    setMobileMenuOpen(false);
-    setUserDropdownOpen(false);
+    const closeMenus = setTimeout(() => {
+      setMobileMenuOpen(false);
+      setUserDropdownOpen(false);
+    }, 0);
+    return () => clearTimeout(closeMenus);
   }, [pathname]);
 
   // Hide navbar on live interview page to preserve full viewport height
@@ -48,19 +51,19 @@ export function AppNavbar() {
     .toUpperCase();
 
   const navLinks = [
-    { label: "DASHBOARD", href: "/dashboard", active: pathname === "/dashboard" },
+    { label: "Dashboard", href: "/dashboard", active: pathname === "/dashboard" },
     {
-      label: "PRACTICE",
+      label: "Practice",
       href: "/interview/setup",
       active: pathname === "/interview/setup",
     },
     {
-      label: "SKILLS",
+      label: "Skills",
       href: "/onboarding",
       active: pathname === "/onboarding",
     },
     {
-      label: "HISTORY",
+      label: "History",
       href: "/history",
       active: pathname === "/history",
     },
@@ -80,11 +83,11 @@ export function AppNavbar() {
             <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[13px] font-bold tracking-[0.14em] text-[#211A16] leading-none">
-              KNOW2SHOW
+            <span className="text-[15px] font-medium text-[#211A16] leading-none">
+              Know2Show
             </span>
-            <span className="text-[8.5px] font-mono tracking-[0.22em] text-[#968E85] uppercase leading-tight mt-0.5">
-              AI INTERVIEW
+            <span className="text-[11px] text-[#766E65] leading-tight mt-0.5">
+              Interview studio
             </span>
           </div>
         </Link>
@@ -95,14 +98,14 @@ export function AppNavbar() {
             <Link
               key={link.label}
               href={link.href}
-              className={`text-[11px] font-mono tracking-[0.18em] transition-all relative py-1 ${link.active
-                  ? "text-[#211A16] font-semibold"
-                  : "text-[#968E85] hover:text-[#211A16]"
+              className={`text-[13px] transition-colors duration-150 relative py-1 ${link.active
+                  ? "text-[#211A16] font-medium"
+                  : "text-[#766E65] hover:text-[#211A16]"
                 }`}
             >
               {link.label}
               {link.active && (
-                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#211A16] rounded-full" />
+                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#A64B2A] rounded-full" />
               )}
             </Link>
           ))}
@@ -113,9 +116,9 @@ export function AppNavbar() {
           {/* Start Session CTA */}
           <Link
             href="/interview/setup"
-            className="inline-flex items-center justify-center bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] text-[11px] font-mono font-medium tracking-wider uppercase px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-md transition-all active:scale-[0.98]"
+            className="inline-flex items-center justify-center bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] text-[12px] font-medium px-4 py-2 rounded-lg transition-[background-color,transform] duration-150 active:scale-[0.98]"
           >
-            START SESSION
+            Start session
           </Link>
 
           {/* User Profile Avatar / Dropdown */}
@@ -155,7 +158,7 @@ export function AppNavbar() {
                     onClick={() => setUserDropdownOpen(false)}
                     className="flex items-center gap-2 px-3.5 py-2 text-xs text-[#211A16] hover:bg-[#EFECE4] transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#6B635B]" />
+                    <Target className="w-3.5 h-3.5 text-[#6B635B]" />
                     <span>Target Role & Skills</span>
                   </Link>
 
@@ -192,14 +195,14 @@ export function AppNavbar() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[#E2DDD3] bg-[#F7F5F0] px-4 py-3 space-y-2">
+        <div className="md:hidden border-t border-[#E2DDD3] bg-[#F7F5F0] px-4 py-3 space-y-1">
           {navLinks.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              className={`block px-3 py-2 rounded-md text-xs font-mono tracking-wider ${link.active
-                  ? "bg-[#EFECE4] text-[#211A16] font-semibold"
-                  : "text-[#6B635B] hover:bg-[#EFECE4]/50 hover:text-[#211A16]"
+              className={`block px-3 py-2 rounded-lg text-sm ${link.active
+                  ? "bg-[#EFECE4] text-[#211A16] font-medium"
+                  : "text-[#5C544C] hover:bg-[#EFECE4]/50 hover:text-[#211A16]"
                 }`}
             >
               {link.label}
@@ -210,9 +213,9 @@ export function AppNavbar() {
               <button
                 type="button"
                 onClick={() => signOut({ callbackUrl: "/auth/signin" })}
-                className="w-full text-left px-3 py-2 text-xs font-mono text-[#9B2C2C] hover:bg-[#F9ECEC] rounded-md"
+                className="w-full text-left px-3 py-2 text-sm text-[#9B2C2C] hover:bg-[#F9ECEC] rounded-lg"
               >
-                SIGN OUT
+                Sign out
               </button>
             </div>
           )}

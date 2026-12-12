@@ -6,3 +6,4 @@ export * from "./ProgressBar";
 export * from "./AiInsightBlock";
 export * from "./Input";
 export * from "./CompetencyRow";
+export * from "./AdaptiveSlider";

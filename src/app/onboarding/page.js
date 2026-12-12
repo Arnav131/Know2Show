@@ -171,23 +171,21 @@ export default function OnboardingPage() {
 
         {/* Header & Step Hierarchy */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-full text-[#6B635B] text-[10.5px] font-mono font-medium uppercase tracking-[0.14em]">
-            <span>STEP 0{currentStep} OF 0{STEPS.length}</span>
-            <span className="text-[#968E85]">•</span>
-            <span className="text-[#211A16] font-semibold">{STEPS[currentStep - 1]?.title}</span>
-          </div>
+          <p className="text-xs font-mono text-[#766E65] tabular-nums">
+            Step 0{currentStep} of 0{STEPS.length} · {STEPS[currentStep - 1]?.title}
+          </p>
 
           <h1 className="text-2xl sm:text-3xl font-medium text-[#211A16] tracking-tight">
             {currentStepMeta.title}
           </h1>
 
-          <p className="text-xs sm:text-[13.5px] text-[#6B635B] leading-relaxed max-w-lg mx-auto">
+          <p className="text-sm text-[#5C544C] leading-relaxed max-w-lg mx-auto">
             {currentStepMeta.description}
           </p>
         </div>
 
         {/* Dynamic Form Step Content */}
-        <div className="transition-all duration-200">
+        <div>
           {currentStep === 1 && (
             <CandidateProfileForm
               data={profileData}
@@ -229,8 +227,8 @@ export default function OnboardingPage() {
         </div>
 
         {/* Editorial Footer Note */}
-        <footer className="pt-6 border-t border-[#E2DDD3]/60 text-center text-[10.5px] font-mono tracking-widest text-[#968E85] uppercase">
-          KNOW2SHOW • CANDIDATE PERFORMANCE PROFILE ENGINE
+        <footer className="pt-6 border-t border-[#E2DDD3]/60 text-center text-xs font-mono text-[#766E65]">
+          Know2Show · Candidate profile setup
         </footer>
       </div>
     </PageContainer>

@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import {
   BrainCircuit,
-  Sparkles,
   Target,
   HelpCircle,
   CheckCircle2,
@@ -85,22 +84,22 @@ export default function InterviewPlanViewer({
   };
 
   return (
-    <div className="w-full bg-[#FAF9F5] border border-[#D8D2C5] rounded-xl p-5 sm:p-7 shadow-[0_2px_12px_-3px_rgba(33,26,22,0.04)] space-y-6">
+    <div className="w-full bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 space-y-6">
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-[#E2DDD3]">
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 bg-[#ECE7DD] border border-[#D8D2C5] text-[#211A16] text-[10.5px] font-mono font-medium uppercase tracking-wider rounded-full flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#211A16]" />
-              AI SYNTHESIZED RAG BLUEPRINT
+            <span className="text-xs font-mono font-medium text-[#A64B2A] flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Interview blueprint
             </span>
 
             <Badge variant="espresso" size="xs">
-              {difficulty} DIFFICULTY
+              {difficulty}
             </Badge>
 
-            <span className="px-2 py-0.5 bg-[#EFECE4] border border-[#D8D2C5] text-[#6B635B] text-[10.5px] font-mono rounded">
-              {questions.length} Blueprinted Questions
+            <span className="px-2 py-0.5 bg-[#EFECE4] border border-[#E2DDD3] text-[#5C544C] text-xs font-mono rounded tabular-nums">
+              {questions.length} questions
             </span>
           </div>
 
@@ -172,10 +171,10 @@ export default function InterviewPlanViewer({
           return (
             <div
               key={q.id || idx}
-              className={`bg-[#FFFFFF] border rounded-lg transition-all duration-150 ${
+              className={`bg-[#FFFFFF] border rounded-xl transition-[background-color,border-color] duration-150 ${
                 isExpanded
-                  ? "border-[#211A16] shadow-sm ring-1 ring-[#211A16]/10"
-                  : "border-[#D8D2C5] hover:border-[#211A16]/40"
+                  ? "border-[#211A16] border-l-2 border-l-[#A64B2A]"
+                  : "border-[#E2DDD3] hover:border-[#211A16]/40"
               }`}
             >
               {/* Question Header */}
@@ -321,15 +320,15 @@ export default function InterviewPlanViewer({
                     </div>
                   ) : null}
 
-                  {/* AI Hint & Answering Strategy */}
+                  {/* Answering Strategy */}
                   {q.hint && (
-                    <div className="p-3.5 bg-[#ECE7DD] border border-[#D8D2C5] rounded-lg space-y-1">
-                      <h5 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#211A16] flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#211A16]" />
-                        AI Answering Strategy &amp; Hint
+                    <div className="p-3.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-lg space-y-1">
+                      <h5 className="text-xs font-mono font-medium text-[#211A16] flex items-center gap-1.5">
+                        <Target className="w-3.5 h-3.5 text-[#A64B2A]" strokeWidth={1.5} />
+                        Answering strategy &amp; hint
                       </h5>
-                      <p className="text-xs text-[#211A16] leading-relaxed italic">
-                        "{q.hint}"
+                      <p className="text-xs text-[#211A16] leading-relaxed">
+                        &quot;{q.hint}&quot;
                       </p>
                     </div>
                   )}

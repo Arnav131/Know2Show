@@ -1,18 +1,22 @@
 """Application configuration loaded from environment variables and .env."""
 
 from functools import lru_cache
+from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
     """Typed runtime settings for the AI Interview Engine."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(_PROJECT_ROOT / ".env", _PROJECT_ROOT / ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     # Primary LLM provider (Groq OpenAI-compatible API)
@@ -43,10 +47,16 @@ class Settings(BaseSettings):
     resume_mcp_url: str | None = Field(default=None)
 
     # API authentication and webhook signing
-    engine_api_key: SecretStr = Field(default=SecretStr(""))
+    engine_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("ENGINE_API_KEY", "AI_ENGINE_API_KEY"),
+    )
     session_token_secret: SecretStr = Field(default=SecretStr(""))
     session_token_ttl_seconds: int = Field(default=7200, gt=0)
-    webhook_secret: SecretStr = Field(default=SecretStr(""))
+    webhook_secret: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("WEBHOOK_SECRET", "AI_ENGINE_WEBHOOK_SECRET"),
+    )
 
     # Voice pipeline (Phase 5)
     stt_model_size: str = Field(default="small.en")

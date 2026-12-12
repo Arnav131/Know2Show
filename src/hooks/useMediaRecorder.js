@@ -17,6 +17,8 @@ export function useMediaRecorder() {
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const mediaUrlRef = useRef(null);
+  const stopResolverRef = useRef(null);
 
   // Helper to pick the best supported MIME type across Chrome, Safari, Firefox, Edge
   const getSupportedMimeType = useCallback(() => {
@@ -68,17 +70,21 @@ export function useMediaRecorder() {
         };
 
         recorder.onstop = () => {
+          let url = null;
           if (chunksRef.current.length > 0) {
-            const finalMimeType = mimeType || "video/webm";
+            const finalMimeType = recorder.mimeType || mimeType || "video/webm";
             const blob = new Blob(chunksRef.current, { type: finalMimeType });
-            const url = URL.createObjectURL(blob);
+            url = URL.createObjectURL(blob);
 
             setMediaBlob(blob);
             setMediaUrl(url);
+            mediaUrlRef.current = url;
           }
           setIsRecording(false);
           setIsPaused(false);
           clearInterval(timerRef.current);
+          stopResolverRef.current?.(url);
+          stopResolverRef.current = null;
         };
 
         recorder.onerror = (event) => {
@@ -86,10 +92,12 @@ export function useMediaRecorder() {
           setError(event.error?.message || "Recording error occurred.");
           setIsRecording(false);
           clearInterval(timerRef.current);
+          stopResolverRef.current?.(null);
+          stopResolverRef.current = null;
         };
 
-        // Collect chunks every 1000ms (1 second) for stability
-        recorder.start(1000);
+        // Create one finalized recording Blob when the interview ends.
+        recorder.start();
         setIsRecording(true);
         setIsPaused(false);
 
@@ -135,9 +143,13 @@ export function useMediaRecorder() {
       (mediaRecorderRef.current.state === "recording" ||
         mediaRecorderRef.current.state === "paused")
     ) {
-      mediaRecorderRef.current.stop();
+      return new Promise((resolve) => {
+        stopResolverRef.current = resolve;
+        mediaRecorderRef.current.stop();
+      });
     }
     clearInterval(timerRef.current);
+    return Promise.resolve(mediaUrlRef.current);
   }, []);
 
   // Clean up object URLs on unmount to prevent memory leaks

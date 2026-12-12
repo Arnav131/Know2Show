@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { isLocalSpeechRecognitionAvailable } from "@/lib/multimodal/localSpeechRecognition.mjs";
+
+const LOCAL_RECOGNITION_UNAVAILABLE =
+  "On-device voice typing isn't available in this browser or its English language pack. Please type your answer instead.";
 
 export function useSpeechRecognition() {
   const [isListening, setIsListening] = useState(false);
@@ -21,12 +25,40 @@ export function useSpeechRecognition() {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    if (SpeechRecognition) {
-      setIsSupported(true);
-      const recognition = new SpeechRecognition();
+    let cancelled = false;
+
+    const initializeRecognition = async () => {
+      if (!SpeechRecognition) {
+        setSpeechError(LOCAL_RECOGNITION_UNAVAILABLE);
+        return;
+      }
+
+      let recognition;
+      try {
+        recognition = new SpeechRecognition();
+      } catch (error) {
+        console.warn("Could not initialize on-device speech recognition:", error);
+        setSpeechError(LOCAL_RECOGNITION_UNAVAILABLE);
+        return;
+      }
+
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = "en-US";
+
+      const localRecognitionAvailable =
+        await isLocalSpeechRecognitionAvailable(
+          SpeechRecognition,
+          recognition,
+          recognition.lang
+        );
+
+      if (cancelled) return;
+
+      if (!localRecognitionAvailable) {
+        setSpeechError(LOCAL_RECOGNITION_UNAVAILABLE);
+        return;
+      }
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -57,17 +89,28 @@ export function useSpeechRecognition() {
       };
 
       recognition.onerror = (event) => {
-        // "no-speech" error is benign; do not treat as fatal
-        if (event.error !== "no-speech") {
-          console.warn("Speech recognition warning:", event.error);
-          if (event.error === "not-allowed") {
-            setSpeechError("Microphone permission was denied.");
-          }
+        if (event.error === "no-speech") return;
+
+        console.warn("On-device speech recognition warning:", event.error);
+        shouldBeListeningRef.current = false;
+        setIsListening(false);
+
+        if (
+          event.error === "language-not-supported" ||
+          event.error === "language-unavailable"
+        ) {
+          setIsSupported(false);
+          setSpeechError(LOCAL_RECOGNITION_UNAVAILABLE);
+        } else if (event.error === "not-allowed") {
+          setSpeechError("Microphone permission was denied. You can type your answer instead.");
+        } else {
+          setSpeechError(
+            "On-device voice typing stopped. Please type your answer or try again."
+          );
         }
       };
 
       recognition.onend = () => {
-        // Commit any pending interim text before restart or end
         if (interimTranscriptRef.current.trim()) {
           setTranscript((prev) =>
             prev
@@ -78,12 +121,16 @@ export function useSpeechRecognition() {
           setInterimTranscript("");
         }
 
-        // If the user hasn't explicitly stopped listening, auto-restart to prevent timeout silence dropouts
         if (shouldBeListeningRef.current) {
           try {
             recognition.start();
-          } catch (e) {
-            console.debug("Recognition auto-restart ignored:", e);
+          } catch (error) {
+            console.warn("On-device speech recognition restart failed:", error);
+            shouldBeListeningRef.current = false;
+            setIsListening(false);
+            setSpeechError(
+              "On-device voice typing stopped. Please type your answer or try again."
+            );
           }
         } else {
           setIsListening(false);
@@ -92,12 +139,13 @@ export function useSpeechRecognition() {
       };
 
       recognitionRef.current = recognition;
-    } else {
-      setIsSupported(false);
-      console.warn("Web Speech API is not supported in this browser.");
-    }
+      setIsSupported(true);
+    };
+
+    initializeRecognition();
 
     return () => {
+      cancelled = true;
       if (recognitionRef.current) {
         shouldBeListeningRef.current = false;
         try {
@@ -111,14 +159,25 @@ export function useSpeechRecognition() {
 
   // Start Voice Capture
   const startListening = useCallback(() => {
-    if (!recognitionRef.current) return;
+    if (!recognitionRef.current) {
+      setSpeechError(LOCAL_RECOGNITION_UNAVAILABLE);
+      return false;
+    }
+
     shouldBeListeningRef.current = true;
     try {
       recognitionRef.current.start();
       setIsListening(true);
       setSpeechError(null);
+      return true;
     } catch (err) {
-      console.warn("Speech recognition start failed or already running:", err);
+      shouldBeListeningRef.current = false;
+      setIsListening(false);
+      console.warn("On-device speech recognition start failed:", err);
+      setSpeechError(
+        "On-device voice typing could not start. Please type your answer instead."
+      );
+      return false;
     }
   }, []);
 

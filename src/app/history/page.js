@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
 import { PageContainer } from "@/components/layout";
+import { Button } from "@/components/ui/Button";
 import InterviewHistoryProgress from "@/components/history/InterviewHistoryProgress";
 
 export default function HistoryPage() {
@@ -53,9 +54,9 @@ export default function HistoryPage() {
     return (
       <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-[#211A16]" />
-          <span className="text-xs font-mono tracking-widest text-[#6B635B] uppercase">
-            Loading History &amp; Progress Records...
+          <Loader2 className="w-6 h-6 animate-spin text-[#211A16]" strokeWidth={1.5} />
+          <span className="text-xs font-mono text-[#766E65]">
+            Loading history &amp; progress...
           </span>
         </div>
       </div>
@@ -65,20 +66,21 @@ export default function HistoryPage() {
   if (error) {
     return (
       <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-[#FFFFFF] border border-[#D8D2C5] rounded-xl p-6 text-center space-y-4 shadow-sm">
-          <AlertCircle className="w-8 h-8 text-[#9B2C2C] mx-auto" />
+        <div className="max-w-md w-full bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-6 text-center space-y-4">
+          <AlertCircle className="w-7 h-7 text-[#9B2C2C] mx-auto" strokeWidth={1.5} />
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-[#211A16]">
-              Unable to Retrieve History
+            <h2 className="text-base font-medium text-[#211A16]">
+              Unable to retrieve history
             </h2>
-            <p className="text-xs text-[#6B635B]">{error}</p>
+            <p className="text-xs text-[#5C544C]">{error}</p>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-[#211A16] text-[#F7F5F0] text-xs font-mono uppercase tracking-wider rounded-md hover:bg-[#352B25] transition-colors"
           >
-            Retry Connection
-          </button>
+            Retry connection
+          </Button>
         </div>
       </div>
     );

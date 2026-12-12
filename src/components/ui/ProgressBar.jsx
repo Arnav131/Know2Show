@@ -14,20 +14,20 @@ export function ProgressBar({
   return (
     <div className={`space-y-1.5 ${className}`}>
       {(label || showValue) && (
-        <div className="flex items-center justify-between text-[10.5px] font-mono leading-none">
+        <div className="flex items-center justify-between text-xs font-mono leading-none">
           {label && (
-            <span className="uppercase tracking-wider text-[#6B635B] font-medium">
+            <span className="text-[#5C544C] font-medium font-sans">
               {label}
             </span>
           )}
           {showValue && (
-            <span className="text-[#211A16] font-semibold">{value}</span>
+            <span className="text-[#211A16] font-medium tabular-nums">{value}</span>
           )}
         </div>
       )}
-      <div className="w-full h-[3.5px] bg-[#E2DDD3] rounded-full overflow-hidden">
+      <div className="w-full h-1 bg-[#E2DDD3] rounded-full overflow-hidden">
         <div
-          className="h-full bg-[#211A16] transition-all duration-300 rounded-full"
+          className="h-full bg-[#211A16] rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{ width: `${percentage}%` }}
         />
       </div>

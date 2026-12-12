@@ -1,7 +1,7 @@
 import crypto from "crypto";
 
 const ENGINE_URL = (process.env.AI_ENGINE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
-const ENGINE_API_KEY = process.env.AI_ENGINE_API_KEY || "";
+const ENGINE_API_KEY = process.env.AI_ENGINE_API_KEY || process.env.ENGINE_API_KEY || "";
 
 export function getEngineWsUrl(wsPath) {
   const wsBase = ENGINE_URL.replace(/^http/i, "ws");
@@ -175,7 +175,7 @@ export function deleteEngineSession(sessionId) {
 }
 
 export function verifyWebhookSignature(rawBody, signatureHeader) {
-  const secret = process.env.AI_ENGINE_WEBHOOK_SECRET || "";
+  const secret = process.env.AI_ENGINE_WEBHOOK_SECRET || process.env.WEBHOOK_SECRET || "";
   if (!secret || !signatureHeader) return false;
 
   const expected =

@@ -5,7 +5,6 @@ import {
   UploadCloud,
   FileText,
   Image as ImageIcon,
-  Sparkles,
   AlertCircle,
   Loader2,
   X,
@@ -160,15 +159,15 @@ export default function JdUploadDropzone({ onAnalysisComplete, disabled = false 
       {/* Header & Mode Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="w-6 h-6 rounded-md bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
+            <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
           </div>
           <div>
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#211A16]">
-              AI Job Description Assist (Optional)
+            <h3 className="text-xs font-medium text-[#211A16]">
+              Job description import (optional)
             </h3>
-            <p className="text-[11.5px] text-[#6B635B]">
-              Upload a Job Description or screenshot to auto-extract required topics and calculate your skill gap.
+            <p className="text-xs text-[#5C544C]">
+              Upload a job description or screenshot to extract required topics and calculate your skill gap.
             </p>
           </div>
         </div>
@@ -290,9 +289,9 @@ export default function JdUploadDropzone({ onAnalysisComplete, disabled = false 
               onClick={triggerTextAnalysis}
               isLoading={isAnalyzing}
               disabled={isAnalyzing || disabled || rawText.trim().length < 30}
-              leftIcon={Sparkles}
+              leftIcon={FileText}
             >
-              Extract & Match Skills
+              Extract & match skills
             </Button>
           </div>
         </div>
