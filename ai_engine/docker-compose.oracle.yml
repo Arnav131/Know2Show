@@ -1,9 +1,17 @@
 services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: interview-engine-qdrant
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
   question_bank_mcp:
     build: .
     container_name: interview-engine-mcp-question-bank
     env_file:
-      - .env
+      - path: .env
+        required: false
     command:
       [
         "python",
@@ -17,16 +25,20 @@ services:
         "8001"
       ]
     environment:
+      QDRANT_URL: http://qdrant:6333
       EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
     volumes:
       - ./model_cache:/app/.cache
+    depends_on:
+      - qdrant
     restart: unless-stopped
 
   resume_mcp:
     build: .
     container_name: interview-engine-mcp-resume
     env_file:
-      - .env
+      - path: .env
+        required: false
     command:
       [
         "python",
@@ -40,17 +52,22 @@ services:
         "8002"
       ]
     environment:
+      QDRANT_URL: http://qdrant:6333
       EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
     volumes:
       - ./model_cache:/app/.cache
+    depends_on:
+      - qdrant
     restart: unless-stopped
 
   interview_engine:
     build: .
     container_name: interview-engine-api
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
+      QDRANT_URL: http://qdrant:6333
       SQLITE_DB_PATH: /app/data/interview_engine.db
       AUDIO_STORAGE_DIR: /app/audio_recordings
       QUESTION_BANK_MCP_URL: http://question_bank_mcp:8001/mcp
@@ -61,6 +78,7 @@ services:
       - ./model_cache:/app/.cache
       - ./role_packs:/app/role_packs:ro
     depends_on:
+      - qdrant
       - question_bank_mcp
       - resume_mcp
     restart: unless-stopped
@@ -69,7 +87,8 @@ services:
     image: caddy:2-alpine
     container_name: interview-engine-caddy
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "80:80"
       - "443:443"

@@ -3,7 +3,7 @@
 Architecture:
 - **Frontend & API (`Know2Show`)** -> **Vercel** (`https://your-app.vercel.app`)
 - **Primary Database (Prisma)** -> **Neon PostgreSQL**
-- **Vector Database (RAG)** -> **Qdrant Cloud** (`https://...qdrant.io:6333`)
+- **Vector Database (RAG)** -> **Qdrant (self-hosted Docker container on Oracle Cloud VM)** (`http://qdrant:6333` internal only, persisted in `./qdrant_storage`)
 - **AI Interview Engine (`ai_engine` + Kokoro/Whisper + Caddy HTTPS/WSS)** -> **Oracle Cloud VM** (`https://<domain-or-ip.sslip.io>`)
 
 ---
@@ -17,18 +17,17 @@ Architecture:
 
 ---
 
-## 2. Qdrant Cloud Setup
-1. Create a free-tier cluster in **Qdrant Cloud**.
-2. Copy the cluster **Endpoint URL** (e.g. `https://<cluster-id>.<region>.aws.cloud.qdrant.io:6333`) and generate an **API Key**.
+## 2. Qdrant Vector DB (Included in Oracle Cloud Stack — \$0, No Card Needed)
+`ai_engine/docker-compose.oracle.yml` automatically starts an internal `qdrant/qdrant:latest` container on the private Docker network (`http://qdrant:6333`) with persistent disk storage at `./qdrant_storage`. No external Qdrant Cloud account or API key is needed.
 
 ---
 
-## 3. Oracle Cloud VM (`ai_engine` + Caddy TLS/WSS)
+## 3. Oracle Cloud VM (`ai_engine` + Qdrant + Caddy TLS/WSS)
 
-Browsers on HTTPS Vercel pages require **`wss://`** (encrypted WebSockets). The included `docker-compose.oracle.yml` + `Caddyfile` provisions automatic Let's Encrypt HTTPS/WSS on port `443` and connects directly to Qdrant Cloud.
+Browsers on HTTPS Vercel pages require **`wss://`** (encrypted WebSockets). The included `docker-compose.oracle.yml` + `Caddyfile` provisions automatic Let's Encrypt HTTPS/WSS on port `443` and connects internally to Qdrant.
 
 ### A. Firewall / Networking on Oracle Cloud
-1. **OCI VCN Security List / NSG:** Allow TCP ingress on ports **`22`**, **`80`**, and **`443`** from `0.0.0.0/0`.
+1. **OCI VCN Security List / NSG:** Allow TCP ingress on ports **`22`**, **`80`**, and **`443`** from `0.0.0.0/0` (Qdrant `6333` stays private inside Docker).
 2. **VM OS firewall (Ubuntu/Oracle Linux):**
    ```bash
    sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
@@ -37,10 +36,10 @@ Browsers on HTTPS Vercel pages require **`wss://`** (encrypted WebSockets). The 
    ```
 
 ### B. Deploy Container Stack
-Use an **Oracle Ampere A1 (ARM64)** or **AMD** instance (at least 4 GB RAM recommended for Faster-Whisper + Kokoro + bge-small embeddings).
+Use an **Oracle Free Tier Ampere A1 (ARM64)** instance (recommended: **2+ OCPUs / 8–24 GB RAM** so Qdrant + Faster-Whisper + Kokoro + bge-small run comfortably).
 
 ```bash
-git clone https://github.com/krishlatawa/Know2Show.git
+git clone https://github.com/Arnav131/Know2Show.git
 cd Know2Show/ai_engine
 cp .env.example .env
 ```
@@ -54,8 +53,7 @@ openssl rand -hex 32   # use for WEBHOOK_SECRET
 
 Edit `ai_engine/.env`:
 - `GROQ_API_KEY=...`
-- `QDRANT_URL=https://<cluster-id>.<region>.aws.cloud.qdrant.io:6333`
-- `QDRANT_API_KEY=<your_qdrant_cloud_api_key>`
+- `QDRANT_API_KEY=` *(leave blank for built-in Docker Qdrant)*
 - `ENGINE_API_KEY=<generated_api_key>`
 - `SESSION_TOKEN_SECRET=<generated_jwt_secret>`
 - `WEBHOOK_SECRET=<generated_webhook_secret>`
