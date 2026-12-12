@@ -8,6 +8,7 @@ import {
   evaluateCandidateAnswer,
   generateExecutiveSessionSummary,
 } from "@/lib/adaptiveEngine";
+import { generateSpeechTelemetry } from "@/lib/multimodal/speechTelemetry";
 
 export async function POST(req) {
   try {
@@ -44,7 +45,19 @@ export async function POST(req) {
       );
     }
 
-    const { sessionId, questionId, answerText, timeTakenSeconds } = validation.data;
+    const {
+      sessionId,
+      questionId,
+      answerText,
+      answerSource,
+      isSkipped,
+      timeTakenSeconds,
+      responseDurationSeconds,
+      audioTelemetry,
+      visionTelemetry,
+    } = validation.data;
+    const skipped =
+      isSkipped || answerText === "[Candidate opted to skip this question]";
 
     // Fetch the active InterviewSession
     const interviewSession = await prisma.interviewSession.findUnique({
@@ -116,14 +129,174 @@ export async function POST(req) {
     const targetRole = interviewSession.user?.profile?.targetRole || null;
 
     // Evaluate answer with Real-Time Adaptive Engine
-    const evaluation = await evaluateCandidateAnswer({
-      currentQuestion,
-      candidateAnswer: answerText,
-      interviewType: interviewSession.interviewType,
-      difficulty: interviewSession.difficulty,
-      targetRole,
-      previousTurns: existingTranscript,
-    });
+    const evaluation = skipped
+      ? null
+      : await evaluateCandidateAnswer({
+          currentQuestion,
+          candidateAnswer: answerText,
+          interviewType: interviewSession.interviewType,
+          difficulty: interviewSession.difficulty,
+          targetRole,
+          previousTurns: existingTranscript,
+        });
+    const evaluationSucceeded =
+      !skipped && evaluation?.evaluationSource === "gemini";
+    const nlpAnalysis = evaluationSucceeded ? evaluation.nlpAnalysis || null : null;
+    const nlpEvaluationSucceeded = evaluationSucceeded && nlpAnalysis !== null;
+    const nlpMetadata = {
+      metricStatus: nlpEvaluationSucceeded ? "estimated" : "unavailable",
+      metricSource: nlpEvaluationSucceeded ? "gemini" : "unavailable",
+      confidence: null,
+      note: skipped
+        ? "This question was skipped and was not evaluated."
+        : nlpEvaluationSucceeded
+        ? "AI-generated rubric-based estimates; not independently calibrated."
+        : evaluationSucceeded
+        ? "Turn score was generated, but dimensional NLP metrics were not returned."
+        : "AI evaluation failed; no assessment score was recorded.",
+    };
+
+    const audioHasSamples =
+      !skipped &&
+      audioTelemetry?.hasSamples === true &&
+      [
+        audioTelemetry.voiceActivityDurationSeconds,
+        audioTelemetry.pauseCount,
+        audioTelemetry.silenceRatioPct,
+        audioTelemetry.pitchMedianHz,
+        audioTelemetry.volumeVariationPct,
+      ].some((value) => value !== null);
+    const speechDurationSeconds =
+      audioHasSamples &&
+      audioTelemetry.voiceActivityDurationSeconds > 0
+        ? audioTelemetry.voiceActivityDurationSeconds
+        : responseDurationSeconds || 0;
+    const computedSpeech =
+      !skipped && answerSource === "speech_recognition"
+        ? generateSpeechTelemetry({
+            transcriptText: answerText,
+            timeTakenSeconds: speechDurationSeconds,
+            responseLatencySeconds: audioHasSamples
+              ? audioTelemetry.responseLatencySeconds
+              : null,
+          })
+        : {
+            wordsPerMinute: null,
+            fillerWordCount: null,
+            fillerWordList: [],
+            responseLatencySeconds: null,
+            silenceRatioPct: null,
+          };
+
+    const audioFeatures = {
+      voiceActivityDurationSeconds:
+          audioHasSamples ? audioTelemetry.voiceActivityDurationSeconds : null,
+      pauseCount: audioHasSamples ? audioTelemetry.pauseCount : null,
+      averagePauseDurationSeconds:
+          audioHasSamples ? audioTelemetry.averagePauseDurationSeconds : null,
+      longestPauseDurationSeconds:
+          audioHasSamples ? audioTelemetry.longestPauseDurationSeconds : null,
+      silenceRatioPct: audioHasSamples ? audioTelemetry.silenceRatioPct : null,
+      responseLatencySeconds:
+          audioHasSamples ? audioTelemetry.responseLatencySeconds : null,
+      pitchMedianHz: audioHasSamples ? audioTelemetry.pitchMedianHz : null,
+      pitchRangeHz: audioHasSamples ? audioTelemetry.pitchRangeHz : null,
+      volumeVariationPct:
+          audioHasSamples ? audioTelemetry.volumeVariationPct : null,
+      metadata: {
+          metricStatus: audioHasSamples ? "estimated" : "unavailable",
+          metricSource: audioHasSamples ? "web_audio_api" : "unavailable",
+          confidence: null,
+          note: skipped
+            ? "This question was skipped; no microphone signal was analyzed."
+            : audioHasSamples
+            ? "Local microphone signal estimates use threshold-based voice activity and autocorrelation pitch; silence covers the listening capture interval and may include room noise. Estimates are uncalibrated."
+            : audioTelemetry?.processingStatus === "error"
+            ? "Local microphone signal analysis could not start in this browser."
+            : "No usable microphone signal samples were collected for this response.",
+      },
+    };
+
+    const speechAnalysis = {
+      ...computedSpeech,
+      responseLatencySeconds:
+          audioFeatures.responseLatencySeconds ??
+          computedSpeech.responseLatencySeconds,
+      silenceRatioPct: audioFeatures.silenceRatioPct,
+      audioFeatures,
+      metadata: {
+        metricStatus:
+          !skipped && answerSource === "speech_recognition"
+            ? "estimated"
+            : "unavailable",
+        metricSource:
+          !skipped && answerSource === "speech_recognition"
+            ? "web_speech_api"
+            : "unavailable",
+        confidence: null,
+        note:
+          !skipped && answerSource === "speech_recognition"
+            ? "Filler phrases use approximate transcript matching. Word rate uses detected voice duration when available, otherwise elapsed response time; pauses and prosody remain estimates."
+            : "Answer was not sourced from speech recognition, so transcript-based speech metrics are unavailable.",
+      },
+    };
+
+    const visionMetricKeys = [
+      "centerBrightnessProxy",
+      "frameMotionProxy",
+      "faceDetectedPct",
+      "cameraFacingPct",
+      "headYawDegrees",
+      "headRollDegrees",
+      "headMovementIndex",
+      "expressionActivityPct",
+      "postureAlignmentPct",
+      "bodyMovementIndex",
+    ];
+    const visionHasSamples =
+      visionTelemetry &&
+      visionTelemetry.hasSamples === true &&
+      visionMetricKeys.some((key) => visionTelemetry[key] !== null);
+    const visionAnalysis = visionTelemetry && !skipped
+      ? {
+          ...visionTelemetry,
+          metadata: visionHasSamples
+            ? {
+                metricStatus: "estimated",
+                metricSource: "mediapipe_face_pose",
+                confidence: null,
+                note: "Face and pose landmarks are processed locally. Eye-centered gaze, landmark-derived yaw/roll (pitch is not measured), upper-body alignment, expression activity, movement, and brightness are rough visual estimates—not calibrated judgments or emotion detection.",
+              }
+            : {
+                metricStatus: "unavailable",
+                metricSource: "unavailable",
+                confidence: null,
+                note:
+                  visionTelemetry.processingStatus === "error"
+                    ? "The local vision models could not be initialized."
+                    : visionTelemetry.processingStatus === "loading"
+                    ? "The local vision models were still loading; no frames were analyzed."
+                    : "No usable camera frames were analyzed for this response.",
+              },
+        }
+      : null;
+
+    const multimodalAnalysis = {
+      nlp: nlpAnalysis ? { ...nlpAnalysis, metadata: nlpMetadata } : {
+        correctnessScore: null,
+        conceptCoveragePct: null,
+        answerCompletenessPct: null,
+        relevanceScore: null,
+        structuralFramework: null,
+        grammarAndClarityScore: null,
+        vocabularyComplexity: null,
+        missingKeywords: [],
+        metadata: nlpMetadata,
+      },
+      speech: speechAnalysis,
+      vision: visionAnalysis,
+      compositeDeliveryScore: null,
+    };
 
     // Construct the new transcript turn object
     const newTurn = {
@@ -133,16 +306,33 @@ export async function POST(req) {
       category: currentQuestion.category || "GENERAL",
       focusTopic: currentQuestion.focusTopic || "Core",
       difficulty: currentQuestion.difficulty || interviewSession.difficulty,
-      candidateAnswer: answerText,
+      candidateAnswer: skipped ? "[Candidate skipped this question]" : answerText,
+      answerSource: skipped ? "skipped" : answerSource,
+      evaluationStatus: skipped
+        ? "skipped"
+        : evaluationSucceeded
+        ? "evaluated"
+        : "unavailable",
       timeTakenSeconds: timeTakenSeconds || 0,
-      score: evaluation.score,
-      feedback: evaluation.feedback,
-      strengths: evaluation.strengths || [],
-      missingConcepts: evaluation.missingConcepts || [],
-      weaknesses: evaluation.weaknesses || [],
-      adaptationStrategy: evaluation.adaptationStrategy,
-      followUpQuestion: isAnsweringFollowUp ? null : evaluation.followUpQuestion || null,
-      aiSpokenResponse: evaluation.aiSpokenResponse,
+      score: evaluationSucceeded ? evaluation.score : null,
+      feedback: skipped
+        ? "This question was skipped and was not evaluated or scored."
+        : evaluationSucceeded
+        ? evaluation.feedback
+        : evaluation?.feedback || "Answer recorded, but AI evaluation was unavailable and this turn was not scored.",
+      strengths: evaluationSucceeded ? evaluation.strengths || [] : [],
+      missingConcepts: evaluationSucceeded ? evaluation.missingConcepts || [] : [],
+      weaknesses: evaluationSucceeded ? evaluation.weaknesses || [] : [],
+      adaptationStrategy: evaluationSucceeded ? evaluation.adaptationStrategy : "PROCEED",
+      followUpQuestion:
+        evaluationSucceeded && !isAnsweringFollowUp
+          ? evaluation.followUpQuestion || null
+          : null,
+      aiSpokenResponse:
+        evaluation?.aiSpokenResponse ||
+        "Thank you. Let's move on to the next question.",
+      nlpAnalysis,
+      multimodalAnalysis,
       timestamp: new Date().toISOString(),
     };
 
@@ -159,6 +349,7 @@ export async function POST(req) {
     const isFollowUp =
       !isComplete &&
       !isAnsweringFollowUp &&
+      evaluationSucceeded &&
       (evaluation.adaptationStrategy === "FOLLOW_UP" ||
         evaluation.adaptationStrategy === "PROBE_FUNDAMENTALS" ||
         evaluation.adaptationStrategy === "ESCALATE") &&
@@ -235,6 +426,14 @@ export async function POST(req) {
       totalQuestions: selectedQuestions.length,
       transcript: updatedTranscript,
       feedbackSummary: executiveSummary,
+      evaluationUnavailableCount:
+        executiveSummary?.evaluationUnavailableCount ??
+        updatedTranscript.filter((turn) => turn.evaluationStatus === "unavailable")
+          .length,
+      questionsSkipped:
+        executiveSummary?.questionsSkipped ??
+        updatedTranscript.filter((turn) => turn.evaluationStatus === "skipped")
+          .length,
     });
   } catch (error) {
     console.error("Error processing interview chat turn:", error);

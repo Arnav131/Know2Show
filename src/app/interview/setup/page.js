@@ -31,33 +31,34 @@ import { useMediaPermissions } from "@/hooks/useMediaPermissions";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { AdaptiveSlider } from "@/components/ui/AdaptiveSlider";
 
 const INTERVIEW_TYPES = [
   {
     id: "MIXED",
-    title: "Mixed Round",
+    title: "Mixed round",
     badge: "Recommended",
-    icon: Sparkles,
+    icon: Layers,
     description: "Balanced simulation covering engineering fundamentals, system architecture, and behavioral trade-offs.",
   },
   {
     id: "TECHNICAL",
-    title: "Technical Deep-Dive",
-    badge: "Core Stack",
+    title: "Technical deep-dive",
+    badge: null,
     icon: Zap,
     description: "In-depth probing of language mechanics, framework internals, algorithms, and technical gap areas.",
   },
   {
     id: "BEHAVIORAL",
-    title: "Behavioral & Leadership",
-    badge: "STAR Method",
+    title: "Behavioral & leadership",
+    badge: null,
     icon: Target,
     description: "Situational scenarios, leadership dynamics, project trade-offs, ownership, and conflict resolution.",
   },
   {
     id: "HR",
-    title: "HR & Culture Screening",
-    badge: "Culture Fit",
+    title: "HR & culture screening",
+    badge: null,
     icon: Users,
     description: "Career motivation, communication style, collaboration habits, and organizational alignment.",
   },
@@ -68,20 +69,6 @@ const DIFFICULTIES = [
   { id: "MEDIUM", label: "Medium", desc: "Standard industry bar" },
   { id: "HARD", label: "Hard", desc: "Senior engineer depth" },
   { id: "FAANG_LEVEL", label: "FAANG Level", desc: "Top-tier scale & rigor" },
-];
-
-const QUESTION_COUNTS = [
-  { count: 3, label: "3 Questions", desc: "~15 min sprint" },
-  { count: 5, label: "5 Questions", desc: "~30 min standard" },
-  { count: 8, label: "8 Questions", desc: "~45 min deep-dive" },
-  { count: 10, label: "10 Questions", desc: "~60 min marathon" },
-];
-
-const DURATIONS = [
-  { minutes: 15, label: "15 Mins", desc: "Fast pacing" },
-  { minutes: 30, label: "30 Mins", desc: "Standard round" },
-  { minutes: 45, label: "45 Mins", desc: "Comprehensive" },
-  { minutes: 60, label: "60 Mins", desc: "Full session" },
 ];
 
 export default function InterviewSetupPage() {
@@ -208,6 +195,18 @@ export default function InterviewSetupPage() {
   }
 
   const targetRole = profile?.targetRole;
+  const difficultyIndex = Math.max(
+    0,
+    DIFFICULTIES.findIndex((d) => d.id === difficulty)
+  );
+  const activeDifficulty = DIFFICULTIES[difficultyIndex] || DIFFICULTIES[1];
+  const minsPerQuestion = Math.max(1, Math.round(durationMinutes / questionCount));
+  const durationLabel =
+    durationMinutes <= 20
+      ? "Fast sprint"
+      : durationMinutes <= 45
+        ? "Standard round"
+        : "Deep-dive session";
 
   return (
     <PageContainer size="wide" className="py-6 sm:py-8 space-y-7">
@@ -243,18 +242,18 @@ export default function InterviewSetupPage() {
         </div>
       </div>
 
-      {/* Supporting AI Pre-Flight Banner (Level 2 Surface) */}
-      <div className="bg-[#ECE7DD] border border-[#D8D2C5] rounded-lg p-4 sm:p-5 space-y-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
+      {/* Supporting Pre-Flight Banner */}
+      <div className="bg-[#EFECE4] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl p-4 sm:p-5 space-y-2">
+        <div className="flex items-center gap-3">
+          <div className="w-7 h-7 rounded-md bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
+            <Sliders className="w-4 h-4" strokeWidth={1.5} />
           </div>
           <div>
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#211A16]">
-              Adaptive Evaluation Engine Armed
+            <h3 className="text-xs font-medium text-[#211A16]">
+              Adaptive evaluation armed
             </h3>
-            <p className="text-[11.5px] text-[#6B635B]">
-              The interviewer will actively tailor question difficulty, follow-ups, and grading rubrics in real-time.
+            <p className="text-xs text-[#5C544C]">
+              The interviewer tailors question difficulty, follow-ups, and grading rubrics in real time.
             </p>
           </div>
         </div>
@@ -325,125 +324,87 @@ export default function InterviewSetupPage() {
           </div>
 
           {/* Section 2: Rigor & Difficulty */}
-          <div className="bg-white border border-[#D8D2C5] rounded-lg p-5 sm:p-6 space-y-4">
+          <div className="bg-white border border-[#D8D2C5] rounded-xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2 pb-2 border-b border-[#E2DDD3]">
-              <Target className="w-4 h-4 text-[#211A16]" />
-              <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#211A16]">
-                02 • Target Interview Rigor
+              <Target className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
+              <h2 className="text-xs font-mono font-medium text-[#211A16]">
+                02 · Target interview rigor
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {DIFFICULTIES.map((diff) => {
-                const isSelected = difficulty === diff.id;
-                return (
-                  <button
-                    key={diff.id}
-                    type="button"
-                    onClick={() => setDifficulty(diff.id)}
-                    className={`p-3.5 rounded-lg border text-left transition-all ${
-                      isSelected
-                        ? "bg-[#211A16] border-[#211A16] text-[#F7F5F0] shadow-xs"
-                        : "bg-white border-[#D8D2C5] text-[#6B635B] hover:border-[#211A16]/50 hover:text-[#211A16]"
-                    }`}
-                  >
-                    <p
-                      className={`text-xs font-mono font-bold uppercase ${
-                        isSelected ? "text-[#F7F5F0]" : "text-[#211A16]"
+            <AdaptiveSlider
+              variant="espresso"
+              label="Difficulty level"
+              sublabel={activeDifficulty.desc}
+              unit=""
+              displayValue={activeDifficulty.label}
+              min={0}
+              max={DIFFICULTIES.length - 1}
+              step={1}
+              value={difficultyIndex}
+              onChange={(idx) => {
+                const chosen = DIFFICULTIES[idx];
+                if (chosen) setDifficulty(chosen.id);
+              }}
+              dotsCount={DIFFICULTIES.length}
+            >
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                {DIFFICULTIES.map((diff) => {
+                  const isSelected = difficulty === diff.id;
+                  return (
+                    <button
+                      key={diff.id}
+                      type="button"
+                      onClick={() => setDifficulty(diff.id)}
+                      className={`py-1.5 px-2 rounded-lg text-xs font-mono text-center transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-[#211A16] text-[#F7F5F0] font-medium"
+                          : "bg-white border border-[#E2DDD3] text-[#5C544C] hover:text-[#211A16] hover:border-[#211A16]/40"
                       }`}
                     >
                       {diff.label}
-                    </p>
-                    <p
-                      className={`text-[10.5px] mt-0.5 truncate leading-tight ${
-                        isSelected ? "text-[#D8D2C5]" : "text-[#6B635B]"
-                      }`}
-                    >
-                      {diff.desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </AdaptiveSlider>
           </div>
 
           {/* Section 3: Pacing & Question Volume */}
-          <div className="bg-white border border-[#D8D2C5] rounded-lg p-5 sm:p-6 space-y-4">
+          <div className="bg-white border border-[#D8D2C5] rounded-xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2 pb-2 border-b border-[#E2DDD3]">
-              <Sliders className="w-4 h-4 text-[#211A16]" />
-              <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#211A16]">
-                03 • Session Pacing & Volume
+              <Sliders className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
+              <h2 className="text-xs font-mono font-medium text-[#211A16]">
+                03 · Session pacing &amp; volume
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {/* Question Count */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-mono font-medium uppercase tracking-wider text-[#6B635B] flex items-center gap-1.5">
-                  <HelpCircle className="w-3.5 h-3.5 text-[#968E85]" />
-                  Question Count
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {QUESTION_COUNTS.map((item) => {
-                    const isSelected = questionCount === item.count;
-                    return (
-                      <button
-                        key={item.count}
-                        type="button"
-                        onClick={() => setQuestionCount(item.count)}
-                        className={`p-2.5 rounded-lg border text-center transition-all ${
-                          isSelected
-                            ? "bg-[#211A16] text-[#F7F5F0] border-[#211A16] font-semibold shadow-xs"
-                            : "bg-white border-[#D8D2C5] text-[#6B635B] hover:border-[#211A16]/50 text-xs"
-                        }`}
-                      >
-                        <p className="text-xs font-mono font-medium">{item.label}</p>
-                        <p
-                          className={`text-[10px] ${
-                            isSelected ? "text-[#D8D2C5]" : "text-[#968E85]"
-                          }`}
-                        >
-                          {item.desc.split(" ")[0]}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <AdaptiveSlider
+                variant="espresso"
+                label="Question count"
+                sublabel={`~${minsPerQuestion} min per question`}
+                unit={questionCount === 1 ? "question" : "questions"}
+                min={3}
+                max={10}
+                step={1}
+                value={questionCount}
+                onChange={setQuestionCount}
+                dotsCount={8}
+              />
 
-              {/* Session Duration */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-mono font-medium uppercase tracking-wider text-[#6B635B] flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#968E85]" />
-                  Session Duration
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {DURATIONS.map((dur) => {
-                    const isSelected = durationMinutes === dur.minutes;
-                    return (
-                      <button
-                        key={dur.minutes}
-                        type="button"
-                        onClick={() => setDurationMinutes(dur.minutes)}
-                        className={`p-2.5 rounded-lg border text-center transition-all ${
-                          isSelected
-                            ? "bg-[#211A16] text-[#F7F5F0] border-[#211A16] font-semibold shadow-xs"
-                            : "bg-white border-[#D8D2C5] text-[#6B635B] hover:border-[#211A16]/50 text-xs"
-                        }`}
-                      >
-                        <p className="text-xs font-mono font-medium">{dur.label}</p>
-                        <p
-                          className={`text-[10px] ${
-                            isSelected ? "text-[#D8D2C5]" : "text-[#968E85]"
-                          }`}
-                        >
-                          {dur.desc}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <AdaptiveSlider
+                variant="espresso"
+                label="Session duration"
+                sublabel={durationLabel}
+                unit="mins"
+                min={10}
+                max={90}
+                step={5}
+                value={durationMinutes}
+                onChange={setDurationMinutes}
+                dotsCount={5}
+              />
             </div>
           </div>
         </div>

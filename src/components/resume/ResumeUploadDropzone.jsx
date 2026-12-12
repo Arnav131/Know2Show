@@ -6,7 +6,6 @@ import {
   FileText,
   AlertCircle,
   Loader2,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -152,14 +151,14 @@ export default function ResumeUploadDropzone({ onAnalysisComplete, disabled = fa
       {/* Header & Mode Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="w-6 h-6 rounded-md bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
+            <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
           </div>
           <div>
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-[#211A16]">
-              AI Resume Accelerator (Optional)
+            <h3 className="text-xs font-medium text-[#211A16]">
+              Resume import (optional)
             </h3>
-            <p className="text-[11.5px] text-[#6B635B]">
+            <p className="text-xs text-[#5C544C]">
               Upload your resume to auto-fill your headline, skills, and background.
             </p>
           </div>
@@ -277,9 +276,9 @@ export default function ResumeUploadDropzone({ onAnalysisComplete, disabled = fa
               onClick={triggerTextAnalysis}
               isLoading={isAnalyzing}
               disabled={isAnalyzing || disabled || rawText.trim().length < 30}
-              leftIcon={Sparkles}
+              leftIcon={FileText}
             >
-              Extract with AI
+              Extract details
             </Button>
           </div>
         </div>

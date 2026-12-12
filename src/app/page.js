@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   ArrowRight,
-  Sparkles,
   Target,
   Zap,
   RotateCcw,
@@ -41,37 +40,32 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             {/* Left Column: Product Positioning & Value Proposition (7 Cols) */}
-            <div className="lg:col-span-7 space-y-6 sm:space-y-7 text-left">
-              {/* Eyebrow / Product Label */}
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#EFECE4] border border-[#D8D2C5] rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-                <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.18em] text-[#211A16]">
-                  KNOW2SHOW • AI INTERVIEW PERFORMANCE PLATFORM
-                </span>
-              </div>
-
+            <div className="lg:col-span-7 space-y-6 text-left">
               {/* Main Headline */}
-              <div className="space-y-2">
-                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-medium tracking-tight text-[#211A16] leading-[1.14]">
-                  Prepare for technical interviews with calibrated precision.
+              <div className="space-y-3">
+                <p className="text-xs font-mono text-[#A64B2A]">
+                  Adaptive technical interview studio
+                </p>
+                <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-medium tracking-[-0.025em] text-[#211A16] leading-[1.08]">
+                  Practice the interview. Replay every answer.
                 </h1>
               </div>
 
               {/* Supporting Subtext */}
-              <p className="text-sm sm:text-base text-[#6B635B] leading-relaxed max-w-xl">
-                An adaptive interview cockpit that parses your candidate background against target role requirements, simulates realistic AI-led technical rounds, and breaks down your response mechanics through detailed replay.
+              <p className="text-base sm:text-lg text-[#5C544C] leading-relaxed max-w-xl">
+                Know2Show calibrates to your target role, runs a realistic technical round, and shows exactly where each answer gains or loses ground.
               </p>
 
               {/* Primary & Secondary CTAs */}
-              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Link href={primaryCtaHref}>
                   <Button
                     variant="primary"
                     size="lg"
                     rightIcon={ArrowRight}
-                    className="w-full sm:w-auto text-xs sm:text-[13px] tracking-[0.14em] font-semibold py-3.5 px-6"
+                    className="w-full sm:w-auto"
                   >
-                    Start Practicing Now
+                    Start practicing
                   </Button>
                 </Link>
 
@@ -79,23 +73,23 @@ export default function HomePage() {
                   <Button
                     variant="secondary"
                     size="lg"
-                    className="w-full sm:w-auto text-xs sm:text-[13px] tracking-[0.14em] font-medium py-3.5 px-6"
+                    className="w-full sm:w-auto"
                   >
-                    Learn How It Works
+                    How it works
                   </Button>
                 </Link>
               </div>
 
               {/* Trust & Credibility Footnote */}
-              <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-[11px] font-mono text-[#968E85] pt-1">
+              <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs font-mono text-[#766E65] pt-1">
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#211A16]" />
-                  Adaptive Real-Time Feedback
+                  <CheckCircle2 className="w-4 h-4 text-[#2A6A4E]" strokeWidth={1.5} />
+                  Adaptive follow-up probing
                 </span>
-                <span className="text-[#D8D2C5]">•</span>
+                <span className="text-[#D8D2C5]">·</span>
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#211A16]" />
-                  Calibrated for Technical Roles
+                  <CheckCircle2 className="w-4 h-4 text-[#2A6A4E]" strokeWidth={1.5} />
+                  Turn-by-turn rubric replay
                 </span>
               </div>
             </div>
@@ -104,62 +98,62 @@ export default function HomePage() {
             <div className="lg:col-span-5">
               <div className="relative mx-auto max-w-md lg:max-w-none">
                 {/* Main Product Dossier Card */}
-                <div className="bg-[#FFFFFF] border border-[#D8D2C5] rounded-xl p-5 sm:p-6 shadow-sm space-y-4 relative">
+                <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 space-y-4 relative">
                   {/* Card Header: Target Role Spec */}
                   <div className="flex items-start justify-between pb-3 border-b border-[#E2DDD3]">
                     <div className="space-y-0.5">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85]">
-                        Active Target Simulation
+                      <span className="text-xs font-mono text-[#766E65]">
+                        Target simulation
                       </span>
-                      <h3 className="text-sm sm:text-base font-semibold text-[#211A16]">
+                      <h3 className="text-base font-medium text-[#211A16]">
                         Staff Frontend Architect
                       </h3>
-                      <p className="text-[11px] font-mono text-[#6B635B]">
-                        FAANG Tier • Rigor: HARD
+                      <p className="text-xs font-mono text-[#5C544C]">
+                        FAANG tier · Rigor: Hard
                       </p>
                     </div>
 
-                    <Badge variant="espresso" size="xs">
-                      LIVE COCKPIT
+                    <Badge variant="signal" size="xs">
+                      Live replay
                     </Badge>
                   </div>
 
                   {/* Readiness & Match Score Gauge */}
                   <div className="p-3.5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#6B635B]">
-                        Candidate Readiness Index
+                      <span className="font-mono text-[#5C544C]">
+                        Readiness index
                       </span>
-                      <span className="font-mono font-bold text-[#137333]">
-                        88% COMPATIBLE
+                      <span className="font-mono font-medium tabular-nums text-[#2A6A4E]">
+                        88% match
                       </span>
                     </div>
 
                     {/* Progress Bar Track */}
-                    <div className="w-full bg-[#EFECE4] rounded-full h-2 overflow-hidden p-0.5 border border-[#D8D2C5]">
+                    <div className="w-full bg-[#EFECE4] rounded-full h-1.5 overflow-hidden">
                       <div className="h-full rounded-full bg-[#211A16] w-[88%]" />
                     </div>
                   </div>
 
                   {/* Sample Live Question Turn */}
-                  <div className="p-3.5 bg-white border border-[#D8D2C5] rounded-lg space-y-1.5">
+                  <div className="p-3.5 bg-white border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-lg space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#968E85]">
-                        Turn 03 • System Architecture
+                      <span className="text-xs font-mono tabular-nums text-[#766E65]">
+                        03 · System architecture
                       </span>
                       <Badge variant="neutral" size="xs">
-                        Adaptive Follow-Up
+                        Follow-up
                       </Badge>
                     </div>
                     <p className="text-xs text-[#211A16] font-medium leading-snug">
-                      "How do you mitigate cache stampede and ensure eventual consistency under 50k concurrent writes?"
+                      &quot;How do you mitigate cache stampede and ensure eventual consistency under 50k concurrent writes?&quot;
                     </p>
                   </div>
 
                   {/* AI Insight Feedback Block */}
                   <AiInsightBlock
-                    title="AI EVALUATION"
-                    context="Turn Analysis"
+                    title="Turn evaluation"
+                    context="03"
                     className="p-3 sm:px-4 sm:py-3"
                   >
                     <p className="text-xs text-[#211A16] leading-relaxed">
@@ -169,23 +163,20 @@ export default function HomePage() {
 
                   {/* Identified Skill Radar Chips */}
                   <div className="pt-2 border-t border-[#E2DDD3] flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] mr-1">
+                    <span className="text-xs font-mono text-[#766E65] mr-1">
                       Verified:
                     </span>
-                    <span className="px-2 py-0.5 bg-[#E6F4EA] border border-[#CEEAD6] text-[#137333] text-[10.5px] font-mono rounded">
+                    <span className="px-2 py-0.5 bg-[#E8F3ED] border border-[#C8E2D4] text-[#2A6A4E] text-xs font-mono rounded">
                       Concurrency
                     </span>
-                    <span className="px-2 py-0.5 bg-[#E6F4EA] border border-[#CEEAD6] text-[#137333] text-[10.5px] font-mono rounded">
-                      Distributed Cache
+                    <span className="px-2 py-0.5 bg-[#E8F3ED] border border-[#C8E2D4] text-[#2A6A4E] text-xs font-mono rounded">
+                      Distributed cache
                     </span>
-                    <span className="px-2 py-0.5 bg-[#FDF2F2] border border-[#F8D7DA] text-[#9B2C2C] text-[10.5px] font-mono rounded">
-                      Partition Tolerance
+                    <span className="px-2 py-0.5 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded">
+                      Partition tolerance
                     </span>
                   </div>
                 </div>
-
-                {/* Subtle Decorative Backdrop Border */}
-                <div className="hidden sm:block absolute -inset-2 bg-[#ECE7DD] rounded-2xl -z-10 border border-[#D8D2C5]/60" />
               </div>
             </div>
           </div>
@@ -198,18 +189,15 @@ export default function HomePage() {
       <section id="methodology" className="py-16 sm:py-24 lg:py-28 border-b border-[#E2DDD3]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
           {/* Section Introduction */}
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#ECE7DD] border border-[#D8D2C5] rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-              <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.18em] text-[#211A16]">
-                THE REHEARSAL LOOP
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-medium tracking-tight text-[#211A16] leading-snug">
-              From baseline calibration to continuous performance improvement.
+          <div className="text-left max-w-2xl space-y-2">
+            <p className="text-xs font-mono text-[#766E65]">
+              The rehearsal loop
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#211A16] leading-snug">
+              From baseline calibration to continuous improvement.
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B635B] leading-relaxed max-w-xl mx-auto">
-              KNOW2SHOW replaces passive studying with an active 4-stage cycle that simulates real interview pressure, analyzes your response mechanics, and directs your next practice attempt.
+            <p className="text-sm text-[#5C544C] leading-relaxed max-w-xl">
+              Know2Show replaces passive studying with an active 4-stage cycle that simulates real interview pressure, analyzes response mechanics, and directs your next practice round.
             </p>
           </div>
 
@@ -441,9 +429,9 @@ export default function HomePage() {
                   variant="outline"
                   size="sm"
                   rightIcon={ArrowRight}
-                  className="text-[11px] tracking-wider font-semibold py-2 px-4 bg-white hover:bg-[#FAF9F5] border-[#D8D2C5]"
+                  className="bg-white hover:bg-[#FAF9F5]"
                 >
-                  Start Your First Loop
+                  Start your first loop
                 </Button>
               </Link>
             </div>
@@ -457,18 +445,15 @@ export default function HomePage() {
       <section id="capabilities" className="py-16 sm:py-24 lg:py-28 border-b border-[#E2DDD3] bg-[#F7F5F0]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
           {/* Section Introduction */}
-          <div className="text-left max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#ECE7DD] border border-[#D8D2C5] rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-              <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.18em] text-[#211A16]">
-                ENGINEERED CAPABILITIES
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-medium tracking-tight text-[#211A16] leading-snug">
+          <div className="text-left max-w-2xl space-y-2">
+            <p className="text-xs font-mono text-[#766E65]">
+              Engineered capabilities
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#211A16] leading-snug">
               Every stage of your preparation calibrated against real expectations.
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B635B] leading-relaxed">
-              KNOW2SHOW combines profile parsing, dynamic conversational simulation, and granular rubric evaluation into a single unified performance cockpit.
+            <p className="text-sm text-[#5C544C] leading-relaxed">
+              Know2Show combines profile parsing, dynamic conversational simulation, and turn-level rubric evaluation into one performance studio.
             </p>
           </div>
 
@@ -625,23 +610,20 @@ export default function HomePage() {
       <section id="replay-showcase" className="py-16 sm:py-24 lg:py-28 border-b border-[#E2DDD3] bg-[#ECE7DD]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
           {/* Section Introduction */}
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white border border-[#D8D2C5] rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-              <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.18em] text-[#211A16]">
-                POST-INTERVIEW INTELLIGENCE
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-medium tracking-tight text-[#211A16] leading-snug">
+          <div className="text-left max-w-2xl mx-auto space-y-2">
+            <p className="text-xs font-mono text-[#A64B2A]">
+              Post-interview replay
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#211A16] leading-snug">
               The interview does not end when the session finishes.
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B635B] leading-relaxed max-w-xl mx-auto">
-              Real improvement happens during the replay. Inspect exactly what was said, how the AI evaluated your tradeoffs, and what critical points were missed.
+            <p className="text-sm text-[#5C544C] leading-relaxed max-w-xl">
+              Real improvement happens during the replay. Inspect exactly what was said, how the rubric evaluated your trade-offs, and what critical points were missed.
             </p>
           </div>
 
           {/* Realistic Turn Replay Showcase Card */}
-          <div className="max-w-4xl mx-auto bg-[#FFFFFF] border-2 border-[#211A16] rounded-xl p-6 sm:p-8 shadow-[0_4px_24px_-4px_rgba(33,26,22,0.08)] space-y-6 relative">
+          <div className="max-w-4xl mx-auto bg-[#FFFFFF] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl p-6 sm:p-8 space-y-6 relative">
             {/* Top Showcase Banner */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E2DDD3]">
               <div className="flex items-center gap-2.5">
@@ -675,7 +657,7 @@ export default function HomePage() {
                 AI QUESTION PROMPT
               </span>
               <p className="text-xs sm:text-sm font-medium text-[#211A16] leading-relaxed">
-                "How do you mitigate cache stampede and ensure eventual consistency under 50k concurrent writes?"
+                &quot;How do you mitigate cache stampede and ensure eventual consistency under 50k concurrent writes?&quot;
               </p>
             </div>
 
@@ -686,7 +668,7 @@ export default function HomePage() {
                 CANDIDATE RESPONSE TRANSCRIPT
               </span>
               <div className="p-4 bg-white border border-[#D8D2C5] rounded-lg text-xs sm:text-[13px] text-[#211A16] leading-relaxed font-sans">
-                "To mitigate cache stampedes, I implement distributed mutex locking with Redis setnx so only one worker queries the database on miss. For high-write consistency, I use an asynchronous event-driven queue with write-behind caching to decouple ingestion from persistence."
+                &quot;To mitigate cache stampedes, I implement distributed mutex locking with Redis setnx so only one worker queries the database on miss. For high-write consistency, I use an asynchronous event-driven queue with write-behind caching to decouple ingestion from persistence.&quot;
               </div>
             </div>
 
@@ -742,33 +724,26 @@ export default function HomePage() {
       {/* ========================================================================= */}
       {/* 5. FINAL CALL TO ACTION (PHASE 6C) */}
       {/* ========================================================================= */}
-      <section className="py-20 sm:py-28 lg:py-32 border-b border-[#E2DDD3] bg-[#F7F5F0]">
+      <section className="py-20 sm:py-28 border-b border-[#E2DDD3] bg-[#F7F5F0]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#ECE7DD] border border-[#D8D2C5] rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-            <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.18em] text-[#211A16]">
-              READY TO PRACTICE
-            </span>
-          </div>
-
           <div className="space-y-3">
-            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-[#211A16] leading-[1.16]">
+            <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-[#211A16] leading-[1.12]">
               Know what you know.<br />Show what you can do.
             </h2>
-            <p className="text-sm sm:text-base text-[#6B635B] max-w-xl mx-auto leading-relaxed">
-              Step into an adaptive technical round calibrated specifically for your target role. Receive immediate diagnostic replay and build genuine interview conviction.
+            <p className="text-sm sm:text-base text-[#5C544C] max-w-xl mx-auto leading-relaxed">
+              Step into an adaptive technical round calibrated for your target role. Review turn-by-turn feedback and build interview conviction.
             </p>
           </div>
 
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link href={primaryCtaHref}>
               <Button
                 variant="primary"
                 size="lg"
                 rightIcon={ArrowRight}
-                className="w-full sm:w-auto text-xs sm:text-[13px] tracking-[0.14em] font-semibold py-3.5 px-8"
+                className="w-full sm:w-auto"
               >
-                Launch Interview Cockpit
+                Launch interview room
               </Button>
             </Link>
 
@@ -776,15 +751,15 @@ export default function HomePage() {
               <Button
                 variant="secondary"
                 size="lg"
-                className="w-full sm:w-auto text-xs sm:text-[13px] tracking-[0.14em] font-medium py-3.5 px-8"
+                className="w-full sm:w-auto"
               >
-                Configure Candidate Profile
+                Configure profile
               </Button>
             </Link>
           </div>
 
-          <div className="pt-3 text-[11px] font-mono text-[#968E85]">
-            Calibrated for technical roles &bull; Immediate turn-level evaluation
+          <div className="pt-2 text-xs font-mono text-[#766E65]">
+            Calibrated for technical roles · Immediate turn-level evaluation
           </div>
         </div>
       </section>
@@ -804,22 +779,22 @@ export default function HomePage() {
                   <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-[13px] font-bold tracking-[0.14em] text-[#211A16] leading-none">
-                    KNOW2SHOW
+                  <span className="text-[15px] font-medium text-[#211A16] leading-none">
+                    Know2Show
                   </span>
-                  <span className="text-[8.5px] font-mono tracking-[0.22em] text-[#968E85] uppercase leading-tight mt-0.5">
-                    AI INTERVIEW REPLAY
+                  <span className="text-[11px] text-[#766E65] leading-tight mt-0.5">
+                    Interview studio
                   </span>
                 </div>
               </Link>
-              <p className="text-xs text-[#6B635B] leading-relaxed max-w-sm">
+              <p className="text-xs text-[#5C544C] leading-relaxed max-w-sm">
                 The continuous interview rehearsal platform that bridges what candidates know with how they perform under pressure.
               </p>
             </div>
 
             {/* Column 2: Product Links (3 Cols) */}
             <div className="md:col-span-3 space-y-2.5">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#211A16]">
+              <span className="text-xs font-medium text-[#211A16]">
                 Product
               </span>
               <ul className="space-y-2 text-xs text-[#6B635B]">
@@ -848,23 +823,23 @@ export default function HomePage() {
 
             {/* Column 3: Platform & Auth (4 Cols) */}
             <div className="md:col-span-4 space-y-2.5">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#211A16]">
-                Platform &amp; Access
+              <span className="text-xs font-medium text-[#211A16]">
+                Platform &amp; access
               </span>
-              <ul className="space-y-2 text-xs text-[#6B635B]">
+              <ul className="space-y-2 text-xs text-[#5C544C]">
                 <li>
                   <Link href="/auth/signin" className="hover:text-[#211A16] transition-colors">
-                    Candidate Sign In / Register
+                    Candidate sign in / register
                   </Link>
                 </li>
                 <li>
                   <Link href="/onboarding" className="hover:text-[#211A16] transition-colors">
-                    Resume &amp; Spec Parser
+                    Resume &amp; spec parser
                   </Link>
                 </li>
                 <li>
                   <Link href="#capabilities" className="hover:text-[#211A16] transition-colors">
-                    Adaptive Evaluation Engine
+                    Adaptive evaluation engine
                   </Link>
                 </li>
               </ul>
@@ -872,9 +847,9 @@ export default function HomePage() {
           </div>
 
           {/* Bottom Copyright & Status */}
-          <div className="pt-8 border-t border-[#E2DDD3] flex flex-col sm:flex-row items-center justify-between gap-3 text-[10.5px] font-mono text-[#968E85] uppercase tracking-wider">
-            <span>&copy; {new Date().getFullYear()} KNOW2SHOW &bull; ALL RIGHTS RESERVED</span>
-            <span>CALIBRATED FOR HIGH-STAKES INTERVIEW PERFORMANCE</span>
+          <div className="pt-8 border-t border-[#E2DDD3] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-[#766E65]">
+            <span>&copy; {new Date().getFullYear()} Know2Show · All rights reserved</span>
+            <span>Calibrated for technical interview performance</span>
           </div>
         </div>
       </footer>

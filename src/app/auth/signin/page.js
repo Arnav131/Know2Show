@@ -5,6 +5,8 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, User, AlertCircle, Loader2, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { registerSchema, loginSchema } from "@/lib/validations/auth";
 
 function AuthContent() {
@@ -126,18 +128,18 @@ function AuthContent() {
       <div className="flex justify-center">
         <Link
           href="/"
-          className="flex items-center gap-2.5 group select-none transition-transform hover:scale-[1.02]"
+          className="flex items-center gap-2.5 group select-none"
         >
-          <div className="w-6 h-5 rounded-[4px] bg-[#211A16] flex items-center justify-center gap-1 shrink-0 group-hover:bg-[#352B25] transition-colors">
+          <div className="w-6 h-5 rounded-[4px] bg-[#211A16] flex items-center justify-center gap-1 shrink-0 group-hover:bg-[#352B25] transition-colors duration-150">
             <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
             <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
           </div>
           <div className="flex flex-col text-left">
-            <span className="text-[13px] font-bold tracking-[0.14em] text-[#211A16] leading-none">
-              KNOW2SHOW
+            <span className="text-[15px] font-medium text-[#211A16] leading-none">
+              Know2Show
             </span>
-            <span className="text-[8.5px] font-mono tracking-[0.22em] text-[#968E85] uppercase leading-tight mt-0.5">
-              AI INTERVIEW REPLAY
+            <span className="text-[11px] text-[#766E65] leading-tight mt-0.5">
+              Interview studio
             </span>
           </div>
         </Link>
@@ -147,24 +149,20 @@ function AuthContent() {
       <div className="max-w-md w-full mx-auto my-auto space-y-6 pt-6 pb-6">
         {/* Header Text */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECE7DD] border border-[#D8D2C5] text-[#6B635B] text-[10px] font-mono uppercase tracking-widest">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-            {mode === "signup" ? "NEW CANDIDATE" : "RETURNING CANDIDATE"}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#211A16]">
-            {mode === "signup" ? "Create your Account" : "Welcome Back"}
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#211A16]">
+            {mode === "signup" ? "Create your account" : "Sign in to Know2Show"}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6B635B] max-w-sm mx-auto leading-relaxed">
+          <p className="text-sm text-[#5C544C] max-w-sm mx-auto leading-relaxed">
             {mode === "signup"
-              ? "Sign up to start AI-driven interview readiness & replay analysis."
-              : "Sign in to access your dashboard, past recordings, and skill metrics."}
+              ? "Set up your candidate profile and start turn-by-turn interview replay."
+              : "Access your readiness dashboard, past recordings, and skill metrics."}
           </p>
         </div>
 
-        {/* Auth Card (Level 1 Surface) */}
-        <div className="bg-[#FFFFFF] border border-[#D8D2C5] rounded-xl p-6 sm:p-8 shadow-[0_2px_12px_-3px_rgba(33,26,22,0.04)] space-y-5">
+        {/* Auth Card */}
+        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-6 sm:p-8 space-y-5">
           {/* Mode Switcher Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-[#ECE7DD] border border-[#D8D2C5] rounded-lg">
+          <div className="grid grid-cols-2 p-1 bg-[#EFECE4] border border-[#E2DDD3] rounded-lg">
             <button
               type="button"
               onClick={() => {
@@ -172,13 +170,13 @@ function AuthContent() {
                 setServerError("");
                 setErrors({});
               }}
-              className={`py-2 text-[11px] font-mono uppercase tracking-wider rounded-md transition-all cursor-pointer ${
+              className={`py-2 text-xs font-medium rounded-md transition-colors duration-150 cursor-pointer ${
                 mode === "signup"
-                  ? "bg-[#211A16] text-[#F7F5F0] font-semibold shadow-xs"
-                  : "text-[#6B635B] hover:text-[#211A16] font-medium"
+                  ? "bg-[#211A16] text-[#F7F5F0]"
+                  : "text-[#5C544C] hover:text-[#211A16]"
               }`}
             >
-              Sign Up
+              Sign up
             </button>
             <button
               type="button"
@@ -187,20 +185,20 @@ function AuthContent() {
                 setServerError("");
                 setErrors({});
               }}
-              className={`py-2 text-[11px] font-mono uppercase tracking-wider rounded-md transition-all cursor-pointer ${
+              className={`py-2 text-xs font-medium rounded-md transition-colors duration-150 cursor-pointer ${
                 mode === "signin"
-                  ? "bg-[#211A16] text-[#F7F5F0] font-semibold shadow-xs"
-                  : "text-[#6B635B] hover:text-[#211A16] font-medium"
+                  ? "bg-[#211A16] text-[#F7F5F0]"
+                  : "text-[#5C544C] hover:text-[#211A16]"
               }`}
             >
-              Sign In
+              Sign in
             </button>
           </div>
 
           {/* Global Server Error Alert */}
           {serverError && (
-            <div className="flex items-start gap-2.5 p-3.5 bg-[#F9ECEC] border border-[#F0D5D5] rounded-lg text-[#9B2C2C] text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#9B2C2C]" />
+            <div className="flex items-start gap-2.5 p-3.5 bg-[#F9ECEC] border border-[#ECC8C8] rounded-lg text-[#9B2C2C] text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#9B2C2C]" strokeWidth={1.5} />
               <span className="leading-relaxed">{serverError}</span>
             </div>
           )}
@@ -208,82 +206,60 @@ function AuthContent() {
           {/* Form */}
           <form onSubmit={mode === "signup" ? handleSignUp : handleSignIn} className="space-y-4">
             {mode === "signup" && (
-              <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-[#6B635B] mb-1.5 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#968E85]" />
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => handleInputChange("name", e.target.value)}
-                  placeholder="e.g. Alex Johnson"
-                  disabled={isLoading}
-                  className={`w-full px-3.5 py-2.5 bg-white border ${
-                    errors.name ? "border-[#9B2C2C] focus:border-[#9B2C2C] focus:ring-[#9B2C2C]/20" : "border-[#D8D2C5] focus:border-[#211A16] focus:ring-[#211A16]/15"
-                  } rounded-lg text-[#211A16] placeholder-[#968E85] text-sm focus:outline-none focus:ring-2 transition-all`}
-                />
-                {errors.name && <p className="mt-1 text-[11px] font-mono text-[#9B2C2C]">{errors.name}</p>}
-              </div>
+              <Input
+                label="Full name"
+                type="text"
+                leftIcon={User}
+                value={formData.name}
+                onChange={(e) => handleInputChange("name", e.target.value)}
+                placeholder="Alex Johnson"
+                disabled={isLoading}
+                error={errors.name}
+              />
             )}
 
-            <div>
-              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#6B635B] mb-1.5 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[#968E85]" />
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleInputChange("email", e.target.value)}
-                placeholder="alex@example.com"
-                disabled={isLoading}
-                className={`w-full px-3.5 py-2.5 bg-white border ${
-                  errors.email ? "border-[#9B2C2C] focus:border-[#9B2C2C] focus:ring-[#9B2C2C]/20" : "border-[#D8D2C5] focus:border-[#211A16] focus:ring-[#211A16]/15"
-                } rounded-lg text-[#211A16] placeholder-[#968E85] text-sm focus:outline-none focus:ring-2 transition-all`}
-              />
-              {errors.email && <p className="mt-1 text-[11px] font-mono text-[#9B2C2C]">{errors.email}</p>}
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#6B635B] mb-1.5 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[#968E85]" />
-                Password
-              </label>
-              <input
-                type="password"
-                value={formData.password}
-                onChange={(e) => handleInputChange("password", e.target.value)}
-                placeholder="••••••••"
-                disabled={isLoading}
-                className={`w-full px-3.5 py-2.5 bg-white border ${
-                  errors.password ? "border-[#9B2C2C] focus:border-[#9B2C2C] focus:ring-[#9B2C2C]/20" : "border-[#D8D2C5] focus:border-[#211A16] focus:ring-[#211A16]/15"
-                } rounded-lg text-[#211A16] placeholder-[#968E85] text-sm focus:outline-none focus:ring-2 transition-all`}
-              />
-              {errors.password && <p className="mt-1 text-[11px] font-mono text-[#9B2C2C]">{errors.password}</p>}
-            </div>
-
-            <button
-              type="submit"
+            <Input
+              label="Email address"
+              type="email"
+              leftIcon={Mail}
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              placeholder="alex@example.com"
               disabled={isLoading}
-              className="w-full py-3 bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] text-xs font-mono font-medium tracking-wider uppercase rounded-lg shadow-xs transition-all active:scale-[0.99] flex items-center justify-center gap-2 mt-2 disabled:opacity-50 cursor-pointer"
+              error={errors.email}
+            />
+
+            <Input
+              label="Password"
+              type="password"
+              leftIcon={Lock}
+              value={formData.password}
+              onChange={(e) => handleInputChange("password", e.target.value)}
+              placeholder="••••••••"
+              disabled={isLoading}
+              error={errors.password}
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="full"
+              isLoading={isLoading}
+              rightIcon={ArrowRight}
+              className="mt-2"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F7F5F0]" />
-                  <span>{mode === "signup" ? "CREATING ACCOUNT..." : "SIGNING IN..."}</span>
-                </>
-              ) : (
-                <>
-                  <span>{mode === "signup" ? "Create Account & Continue" : "Sign In"}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              )}
-            </button>
+              {isLoading
+                ? mode === "signup"
+                  ? "Creating account..."
+                  : "Signing in..."
+                : mode === "signup"
+                  ? "Create account & continue"
+                  : "Sign in"}
+            </Button>
           </form>
 
           {/* Bottom Switch Link */}
-          <p className="text-center text-xs text-[#6B635B] pt-2 border-t border-[#E2DDD3]">
+          <p className="text-center text-xs text-[#5C544C] pt-3 border-t border-[#E2DDD3]">
             {mode === "signup" ? "Already have an account?" : "Don't have an account?"}{" "}
             <button
               type="button"
@@ -292,9 +268,9 @@ function AuthContent() {
                 setServerError("");
                 setErrors({});
               }}
-              className="text-[#211A16] hover:text-[#352B25] font-semibold underline underline-offset-4 decoration-[#D8D2C5] hover:decoration-[#211A16] transition-colors ml-1 cursor-pointer"
+              className="text-[#211A16] hover:text-[#A64B2A] font-medium underline underline-offset-4 decoration-[#D8D2C5] hover:decoration-[#A64B2A] transition-colors ml-1 cursor-pointer"
             >
-              {mode === "signup" ? "Sign In" : "Sign Up"}
+              {mode === "signup" ? "Sign in" : "Sign up"}
             </button>
           </p>
         </div>
@@ -302,8 +278,8 @@ function AuthContent() {
 
       {/* Subtle Footer Caption */}
       <div className="text-center">
-        <p className="text-[10px] font-mono tracking-widest text-[#968E85] uppercase">
-          KNOW2SHOW &bull; AI INTERVIEW REPLAY &bull; PREPARATION ENGINE
+        <p className="text-xs text-[#766E65]">
+          Know2Show · Adaptive interview rehearsal & replay
         </p>
       </div>
     </main>

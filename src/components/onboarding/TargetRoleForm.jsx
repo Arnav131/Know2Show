@@ -14,7 +14,6 @@ import {
   Zap,
   ArrowLeft,
   ArrowRight,
-  Sparkles,
   Briefcase,
 } from "lucide-react";
 
@@ -213,9 +212,9 @@ export default function TargetRoleForm({ data, onChange, onJdParsed, errors = {}
         {/* Group 3: Focus Topics */}
         <div className="space-y-3">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#968E85]" />
-            <h3 className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.14em] text-[#968E85]">
-              Target Competencies & Focus Areas
+            <Target className="w-3.5 h-3.5 text-[#766E65]" strokeWidth={1.5} />
+            <h3 className="text-xs font-medium text-[#5C544C]">
+              Target competencies &amp; focus areas
             </h3>
           </div>
 

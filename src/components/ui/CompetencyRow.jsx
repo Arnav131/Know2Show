@@ -20,23 +20,23 @@ export function CompetencyRow({
   return (
     <div
       onClick={onClick}
-      className={`py-4 sm:py-4.5 border-b border-[#E2DDD3]/60 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
-        onClick ? "cursor-pointer hover:bg-[#FAF9F5]/60 px-2 -mx-2 rounded transition-colors" : ""
+      className={`py-4 border-b border-[#E2DDD3]/60 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+        onClick ? "cursor-pointer hover:bg-[#FAF9F5]/60 px-2 -mx-2 rounded-lg transition-colors duration-150" : ""
       } ${className}`}
     >
-      <div className="flex items-start gap-3.5 sm:gap-4 flex-1">
+      <div className="flex items-start gap-4 flex-1">
         {formattedIndex && (
-          <span className="font-mono text-xs text-[#968E85] shrink-0 mt-0.5 select-none">
+          <span className="font-mono text-xs tabular-nums text-[#766E65] shrink-0 mt-0.5 select-none">
             {formattedIndex}
           </span>
         )}
         <div className="space-y-1.5 flex-1 max-w-xl">
           <div className="flex flex-col">
-            <h4 className="text-sm sm:text-[15px] font-semibold text-[#211A16] tracking-tight">
+            <h4 className="text-sm sm:text-[15px] font-medium text-[#211A16] tracking-tight">
               {name}
             </h4>
             {description && (
-              <p className="text-[13px] sm:text-[13.5px] text-[#6B635B] mt-0.5 leading-relaxed">
+              <p className="text-[13px] text-[#5C544C] mt-0.5 leading-relaxed">
                 {description}
               </p>
             )}
@@ -49,14 +49,14 @@ export function CompetencyRow({
         </div>
       </div>
 
-      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0 pl-7 sm:pl-0">
+      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0 pl-8 sm:pl-0">
         {score !== undefined && (
-          <span className="font-mono text-base sm:text-lg font-medium text-[#211A16]">
+          <span className="font-mono text-base sm:text-lg font-medium tabular-nums text-[#211A16]">
             {score}
           </span>
         )}
         {trend && (
-          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#6B635B] flex items-center gap-0.5 mt-0.5">
+          <span className="font-mono text-xs text-[#5C544C] flex items-center gap-1 mt-0.5">
             {trendDirection === "up" && "↑ "}
             {trendDirection === "down" && "↓ "}
             {trend}

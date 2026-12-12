@@ -12,7 +12,6 @@ import {
   Clock,
   Target,
   Award,
-  Sparkles,
   ChevronRight,
   ChevronLeft,
   Layers,
@@ -22,6 +21,8 @@ import {
   Check,
   Zap,
   Video,
+  Mic,
+  Eye,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout";
 import {
@@ -32,6 +33,32 @@ import {
   AiInsightBlock,
 } from "@/components/ui";
 
+function AnalysisMetadata({ metadata }) {
+  const status = metadata?.metricStatus || "unavailable";
+  const source = metadata?.metricSource || "unavailable";
+  const note =
+    metadata?.note || "No measurement metadata was saved; treat these values as unverified.";
+
+  return (
+    <p className="text-[10px] leading-relaxed text-[#6B635B]">
+      Status: {status} · Source: {source} · Confidence:{" "}
+      {metadata?.confidence == null ? "not calibrated" : `${metadata.confidence}%`} · {note}
+    </p>
+  );
+}
+
+function isScoredTurn(turn) {
+  return (
+    turn?.evaluationStatus !== "skipped" &&
+    turn?.answerSource !== "skipped" &&
+    turn?.candidateAnswer !== "[Candidate opted to skip this question]" &&
+    turn?.candidateAnswer !== "[Candidate skipped this question]" &&
+    Number.isFinite(turn?.score) &&
+    (turn.evaluationStatus === "evaluated" ||
+      turn.multimodalAnalysis?.nlp?.metadata?.metricSource === "gemini")
+  );
+}
+
 export default function InterviewReplayViewer({
   session,
   transcript = [],
@@ -40,6 +67,7 @@ export default function InterviewReplayViewer({
   onPracticeAgain,
 }) {
   const [selectedTurnIndex, setSelectedTurnIndex] = useState(0);
+  const [videoPlaybackError, setVideoPlaybackError] = useState(false);
   const activeMediaUrl = mediaUrl || session?.mediaUrl || null;
 
   // Normalize transcript turns
@@ -64,18 +92,23 @@ export default function InterviewReplayViewer({
 
   // Derive overall readiness score
   const overallScore = useMemo(() => {
-    if (feedbackSummary?.overallScore != null) {
+    if (
+      feedbackSummary?.scoringMethod === "evaluated_turn_average" &&
+      feedbackSummary.overallScore != null
+    ) {
       return Math.round(feedbackSummary.overallScore);
     }
-    if (session?.overallScore != null) {
-      return Math.round(session.overallScore);
+    const scoredTurns = turns.filter(isScoredTurn);
+    if (scoredTurns.length > 0) {
+      const sum = scoredTurns.reduce((acc, turn) => acc + turn.score, 0);
+      return Math.round(sum / scoredTurns.length);
     }
-    if (turns.length > 0) {
-      const sum = turns.reduce((acc, t) => acc + (t.score || 0), 0);
-      return Math.round(sum / turns.length);
-    }
-    return 0;
-  }, [feedbackSummary, session, turns]);
+    return null;
+  }, [feedbackSummary, turns]);
+  const scoreIsUnverified =
+    overallScore == null &&
+    (session?.overallScore != null || feedbackSummary?.overallScore != null) &&
+    feedbackSummary?.scoringMethod !== "evaluated_turn_average";
 
   // Derive total time spent across all answered turns
   const totalDurationSeconds = useMemo(() => {
@@ -115,6 +148,8 @@ export default function InterviewReplayViewer({
     const categoriesMap = {};
 
     turns.forEach((t) => {
+      if (!isScoredTurn(t)) return;
+
       // Missing concepts
       if (Array.isArray(t.missingConcepts)) {
         t.missingConcepts.forEach((c) => {
@@ -133,7 +168,7 @@ export default function InterviewReplayViewer({
         categoriesMap[cat] = { count: 0, totalScore: 0 };
       }
       categoriesMap[cat].count += 1;
-      categoriesMap[cat].totalScore += t.score || 0;
+      categoriesMap[cat].totalScore += t.score;
     });
 
     const categoryScores = Object.keys(categoriesMap).map((cat) => ({
@@ -170,10 +205,7 @@ export default function InterviewReplayViewer({
     if (aggregateAnalysis.strengths.length > 0) {
       return aggregateAnalysis.strengths.slice(0, 4);
     }
-    return [
-      "Clear articulation of core engineering tradeoffs",
-      "Consistent structural progression through technical explanations",
-    ];
+    return [];
   }, [feedbackSummary, aggregateAnalysis]);
 
   // Critical gaps list from feedback summary or aggregated turns
@@ -195,10 +227,7 @@ export default function InterviewReplayViewer({
     if (aggregateAnalysis.missingConcepts.length > 0) {
       return aggregateAnalysis.missingConcepts.slice(0, 4);
     }
-    return [
-      "Explicitly address network partition failover and edge-case concurrency",
-      "Lead with quantified impact metrics before expanding on architecture details",
-    ];
+    return [];
   }, [feedbackSummary, aggregateAnalysis]);
 
   // Navigation handlers
@@ -307,7 +336,15 @@ export default function InterviewReplayViewer({
                   {formatDuration(totalDurationSeconds)}
                 </span>
                 <span>•</span>
-                <span>{turns.length} Questions Answered</span>
+                <span>
+                  {feedbackSummary?.totalQuestionsAnswered ??
+                    turns.filter(isScoredTurn).length}{" "}
+                  Evaluated · {feedbackSummary?.questionsSkipped ??
+                    turns.filter((turn) => turn.evaluationStatus === "skipped").length}{" "}
+                  Skipped · {feedbackSummary?.evaluationUnavailableCount ??
+                    turns.filter((turn) => turn.evaluationStatus === "unavailable").length}{" "}
+                  Unavailable
+                </span>
               </div>
             </div>
           </div>
@@ -319,9 +356,15 @@ export default function InterviewReplayViewer({
               <div>
                 <ScoreDisplay
                   score={overallScore}
-                  label="COMPOSITE READINESS SCORE"
-                  unit="/100"
-                  subUnit="EVALUATION"
+                  label="AVERAGE EVALUATED ANSWER SCORE"
+                  unit={overallScore == null ? "" : "/100"}
+                  subUnit={
+                    overallScore == null
+                      ? scoreIsUnverified
+                        ? "UNVERIFIED"
+                        : "NOT SCORED"
+                      : "EVALUATION"
+                  }
                 />
               </div>
 
@@ -329,7 +372,11 @@ export default function InterviewReplayViewer({
                 <div className="flex items-center justify-between text-[11px] font-mono">
                   <span className="uppercase text-[#6B635B]">READINESS STATUS:</span>
                   <span className="font-semibold text-[#211A16]">
-                    {overallScore >= 80
+                    {overallScore == null
+                      ? scoreIsUnverified
+                        ? "LEGACY SCORE UNVERIFIED"
+                        : "NOT SCORED"
+                      : overallScore >= 80
                       ? "STRONG CANDIDATE FIT"
                       : overallScore >= 60
                       ? "QUALIFIED — REFINING"
@@ -340,27 +387,32 @@ export default function InterviewReplayViewer({
                 <div className="w-full bg-[#EFECE4] rounded-full h-1.5 overflow-hidden border border-[#D8D2C5]">
                   <div
                     className="h-full rounded-full bg-[#211A16]"
-                    style={{ width: `${Math.min(100, Math.max(5, overallScore))}%` }}
+                    style={{
+                      width:
+                        overallScore == null
+                          ? "0%"
+                          : `${Math.min(100, Math.max(5, overallScore))}%`,
+                    }}
                   />
                 </div>
               </div>
             </div>
 
             {/* AI Executive Synthesis (7 Cols) */}
-            <div className="lg:col-span-7 bg-[#ECE7DD] border border-[#D8D2C5] rounded-lg p-5 sm:p-6 flex flex-col justify-between space-y-3">
+            <div className="lg:col-span-7 bg-[#EFECE4] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-[#6B635B] font-semibold">
-                  <Sparkles className="w-3.5 h-3.5 text-[#211A16]" />
-                  AI EXECUTIVE AUDIT SYNTHESIS
+                <div className="flex items-center gap-1.5 text-xs font-mono text-[#5C544C] font-medium">
+                  <FileText className="w-3.5 h-3.5 text-[#211A16]" strokeWidth={1.5} />
+                  <span>Executive summary</span>
                 </div>
-                <p className="text-xs sm:text-[13.5px] text-[#211A16] leading-relaxed italic">
-                  "{feedbackSummary?.executiveSummary ||
-                    "The candidate demonstrated strong foundational competence in technical domains with consistent structural delivery. Focused remediation on edge-case partition tolerance and concrete metrics will solidify high-conviction outcomes."}"
+                <p className="text-sm text-[#211A16] leading-relaxed">
+                  &quot;{feedbackSummary?.executiveSummary ||
+                    "No verified evaluation summary is available for this interview."}&quot;
                 </p>
               </div>
 
-              <div className="pt-2 text-[10.5px] font-mono text-[#6B635B] uppercase tracking-wider">
-                Audited against calibrated industry competency standards
+              <div className="pt-2 text-xs font-mono text-[#766E65]">
+                AI-generated estimates; not independently calibrated
               </div>
             </div>
           </div>
@@ -380,6 +432,11 @@ export default function InterviewReplayViewer({
                     <span className="text-[#211A16]">{str}</span>
                   </li>
                 ))}
+                {topStrengthsList.length === 0 && (
+                  <li className="italic">
+                    No evaluated answer strengths are available for this session.
+                  </li>
+                )}
               </ul>
             </div>
 
@@ -396,6 +453,11 @@ export default function InterviewReplayViewer({
                     <span className="text-[#211A16]">{gap}</span>
                   </li>
                 ))}
+                {criticalGapsList.length === 0 && (
+                  <li className="italic">
+                    No evaluated answer gaps are available for this session.
+                  </li>
+                )}
               </ul>
             </div>
           </div>
@@ -422,9 +484,15 @@ export default function InterviewReplayViewer({
                   src={activeMediaUrl}
                   controls
                   playsInline
+                  onError={() => setVideoPlaybackError(true)}
                   className="w-full max-h-[440px] object-contain rounded-lg"
                 />
               </div>
+              {videoPlaybackError && (
+                <p className="text-xs text-[#9B2C2C]">
+                  This browser could not play the temporary recording.
+                </p>
+              )}
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] font-mono text-[#6B635B]">
                 <span>
@@ -481,7 +549,8 @@ export default function InterviewReplayViewer({
                 <div className="space-y-2.5">
                   {turns.map((turn, index) => {
                     const isSelected = selectedTurnIndex === index;
-                    const turnScore = turn.score ?? 0;
+                    const turnScore = turn.score;
+                    const turnIsScored = isScoredTurn(turn);
                     const missingCount = turn.missingConcepts?.length || 0;
 
                     return (
@@ -489,10 +558,10 @@ export default function InterviewReplayViewer({
                         key={turn.questionId || index}
                         type="button"
                         onClick={() => setSelectedTurnIndex(index)}
-                        className={`w-full text-left rounded-xl p-4 sm:p-4.5 transition-all duration-150 cursor-pointer ${
+                        className={`w-full text-left rounded-xl p-4 transition-[background-color,border-color] duration-150 cursor-pointer ${
                           isSelected
-                            ? "bg-[#FFFFFF] border-2 border-[#211A16] shadow-sm ring-1 ring-[#211A16]/10"
-                            : "bg-[#FAF9F5] border border-[#D8D2C5] hover:bg-[#FFFFFF] hover:border-[#211A16]/50"
+                            ? "bg-[#FFFFFF] border border-[#211A16] border-l-2 border-l-[#A64B2A]"
+                            : "bg-[#FAF9F5] border border-[#E2DDD3] hover:bg-[#FFFFFF] hover:border-[#211A16]/50"
                         }`}
                       >
                         {/* Top Line: Turn #, Category, Score */}
@@ -516,14 +585,16 @@ export default function InterviewReplayViewer({
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-bold ${
-                                turnScore >= 80
+                                !turnIsScored
+                                  ? "bg-[#EFECE4] text-[#6B635B] border border-[#E2DDD3]"
+                                  : turnScore >= 80
                                   ? "bg-[#E6F4EA] text-[#137333] border border-[#CEEAD6]"
                                   : turnScore >= 60
                                   ? "bg-[#FEF7E0] text-[#B06000] border border-[#FEEFC3]"
                                   : "bg-[#FDF2F2] text-[#9B2C2C] border border-[#F8D7DA]"
                               }`}
                             >
-                              {turnScore}/100
+                              {turnIsScored ? `${turnScore}/100` : "NOT SCORED"}
                             </span>
                           </div>
                         </div>
@@ -540,13 +611,19 @@ export default function InterviewReplayViewer({
                             {turn.timeTakenSeconds ? formatDuration(turn.timeTakenSeconds) : "Recorded"}
                           </span>
 
-                          {missingCount > 0 ? (
+                          {turnIsScored && missingCount > 0 ? (
                             <span className="text-[#9B2C2C] font-medium">
                               {missingCount} gap{missingCount > 1 ? "s" : ""} noted
                             </span>
-                          ) : (
+                          ) : turnIsScored ? (
                             <span className="text-[#137333] font-medium">
                               ✓ Concepts covered
+                            </span>
+                          ) : (
+                            <span className="text-[#6B635B] font-medium">
+                              {turn.evaluationStatus === "skipped"
+                                ? "Skipped"
+                                : "Not evaluated"}
                             </span>
                           )}
                         </div>
@@ -604,14 +681,18 @@ export default function InterviewReplayViewer({
                       <div className="flex items-center gap-2">
                         <span
                           className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
-                            (activeTurn.score ?? 0) >= 80
+                            !isScoredTurn(activeTurn)
+                              ? "bg-[#EFECE4] text-[#6B635B] border border-[#E2DDD3]"
+                              : activeTurn.score >= 80
                               ? "bg-[#E6F4EA] text-[#137333] border border-[#CEEAD6]"
-                              : (activeTurn.score ?? 0) >= 60
+                              : activeTurn.score >= 60
                               ? "bg-[#FEF7E0] text-[#B06000] border border-[#FEEFC3]"
                               : "bg-[#FDF2F2] text-[#9B2C2C] border border-[#F8D7DA]"
                           }`}
                         >
-                          Score: {activeTurn.score ?? 0}/100
+                          {isScoredTurn(activeTurn)
+                            ? `Score: ${activeTurn.score}/100`
+                            : "Not scored"}
                         </span>
 
                         <div className="flex items-center gap-1">
@@ -677,7 +758,7 @@ export default function InterviewReplayViewer({
                       >
                         <p className="text-xs sm:text-[13px] text-[#211A16] leading-relaxed">
                           {activeTurn.feedback ||
-                            "Solid response. Demonstrated clear understanding of fundamental architectural principles."}
+                            "No evaluation is available for this turn."}
                         </p>
                       </AiInsightBlock>
 
@@ -700,7 +781,9 @@ export default function InterviewReplayViewer({
                             </ul>
                           ) : (
                             <p className="text-[11.5px] text-[#6B635B] italic">
-                              Foundational points addressed.
+                              {isScoredTurn(activeTurn)
+                                ? "No verified strengths were recorded."
+                                : "Strengths are unavailable because this turn was not evaluated."}
                             </p>
                           )}
                         </div>
@@ -721,12 +804,477 @@ export default function InterviewReplayViewer({
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-[11.5px] text-[#137333] italic">
-                              No major technical concepts omitted.
+                            <p className="text-[11.5px] text-[#6B635B] italic">
+                              {isScoredTurn(activeTurn)
+                                ? "No missing concepts were recorded."
+                                : "Concept coverage is unavailable because this turn was not evaluated."}
                             </p>
                           )}
                         </div>
                       </div>
+
+                      {/* Multimodal Dimension: Text & NLP Analysis Matrix */}
+                      {(() => {
+                        const nlp =
+                          activeTurn.multimodalAnalysis?.nlp ||
+                          activeTurn.nlpAnalysis || {
+                            correctnessScore: null,
+                            conceptCoveragePct: null,
+                            answerCompletenessPct: null,
+                            relevanceScore: null,
+                            structuralFramework: null,
+                            grammarAndClarityScore: null,
+                            vocabularyComplexity: null,
+                            missingKeywords: [],
+                          };
+                        const nlpMetadata =
+                          activeTurn.multimodalAnalysis?.nlp?.metadata ||
+                          (isScoredTurn(activeTurn)
+                            ? {
+                                metricStatus: "estimated",
+                                metricSource: "gemini",
+                                confidence: null,
+                                note: "AI-generated estimate; metric metadata was not saved for this turn.",
+                              }
+                            : null);
+                        const nlpAvailable =
+                          nlpMetadata?.metricStatus === "estimated" ||
+                          nlpMetadata?.metricStatus === "measured";
+
+                        return (
+                          <div className="p-4 sm:p-5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg space-y-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3]/60 pb-2.5">
+                              <div className="flex items-center gap-2">
+                                <FileText className="w-4 h-4 text-[#211A16]" />
+                                <span className="text-xs font-semibold font-mono uppercase tracking-wider text-[#211A16]">
+                                  TEXT &amp; NLP DIMENSIONAL ANALYSIS
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B] bg-[#EFECE4] px-2 py-0.5 rounded border border-[#E2DDD3]">
+                                  FRAMEWORK: {nlpAvailable ? nlp.structuralFramework || "Unclassified" : "Unavailable"}
+                                </span>
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#211A16] bg-[#EFECE4] px-2 py-0.5 rounded border border-[#E2DDD3]">
+                                  TIER: {nlpAvailable ? nlp.vocabularyComplexity || "Unavailable" : "Unavailable"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <AnalysisMetadata metadata={nlpMetadata} />
+
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  CORRECTNESS
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {nlpAvailable && nlp.correctnessScore != null
+                                    ? `${nlp.correctnessScore}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  COVERAGE
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {nlpAvailable && nlp.conceptCoveragePct != null
+                                    ? `${nlp.conceptCoveragePct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  COMPLETENESS
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {nlpAvailable && nlp.answerCompletenessPct != null
+                                    ? `${nlp.answerCompletenessPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  RELEVANCE
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {nlpAvailable && nlp.relevanceScore != null
+                                    ? `${nlp.relevanceScore}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  CLARITY / GRAMMAR
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {nlpAvailable && nlp.grammarAndClarityScore != null
+                                    ? `${nlp.grammarAndClarityScore}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Multimodal Dimension: Audio & Speech Telemetry Matrix */}
+                      {(() => {
+                        const speech =
+                          activeTurn.multimodalAnalysis?.speech ||
+                          activeTurn.speechTelemetry || {
+                            wordsPerMinute: null,
+                            fillerWordCount: null,
+                            fillerWordList: [],
+                            responseLatencySeconds: null,
+                            silenceRatioPct: null,
+                          };
+                        const audio = speech.audioFeatures || {};
+                        const speechMetadata =
+                          activeTurn.multimodalAnalysis?.speech?.metadata || null;
+                        const speechAvailable =
+                          speechMetadata?.metricStatus === "estimated" ||
+                          speechMetadata?.metricStatus === "measured";
+                        const audioMetadata = audio.metadata || null;
+                        const audioAvailable =
+                          audioMetadata?.metricStatus === "estimated" ||
+                          audioMetadata?.metricStatus === "measured";
+
+                        return (
+                          <div className="p-4 sm:p-5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg space-y-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3]/60 pb-2.5">
+                              <div className="flex items-center gap-2">
+                                <Mic className="w-4 h-4 text-[#211A16]" />
+                                <span className="text-xs font-semibold font-mono uppercase tracking-wider text-[#211A16]">
+                                  AUDIO &amp; SPEECH TELEMETRY
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border bg-[#EFECE4] text-[#6B635B] border-[#E2DDD3]">
+                                  TRANSCRIPT + LOCAL SIGNAL ESTIMATES
+                                </span>
+                              </div>
+                            </div>
+
+                            <AnalysisMetadata metadata={speechMetadata} />
+                            <AnalysisMetadata metadata={audioMetadata} />
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  SPEAKING RATE (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {speechAvailable && speech.wordsPerMinute != null
+                                    ? speech.wordsPerMinute
+                                    : "Unavailable"}{" "}
+                                  <span className="text-xs font-normal text-[#6B635B]">WPM</span>
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  FILLER WORDS
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {speechAvailable && speech.fillerWordCount != null
+                                    ? speech.fillerWordCount
+                                    : "Unavailable"}{" "}
+                                  <span className="text-xs font-normal text-[#6B635B]">
+                                    {speech.fillerWordCount === 1 ? "word" : "words"}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  RESPONSE LATENCY
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {speechAvailable && speech.responseLatencySeconds != null
+                                    ? `${speech.responseLatencySeconds}s`
+                                    : audioAvailable && audio.responseLatencySeconds != null
+                                    ? `${audio.responseLatencySeconds}s`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  PAUSES / SILENCE RATIO
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable && audio.silenceRatioPct != null
+                                    ? `${audio.silenceRatioPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  PAUSES &gt; 0.25S
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable && audio.pauseCount != null
+                                    ? audio.pauseCount
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  AVERAGE PAUSE
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable &&
+                                  audio.averagePauseDurationSeconds != null
+                                    ? `${audio.averagePauseDurationSeconds}s`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  LONGEST PAUSE
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable &&
+                                  audio.longestPauseDurationSeconds != null
+                                    ? `${audio.longestPauseDurationSeconds}s`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  MEDIAN PITCH (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable && audio.pitchMedianHz != null
+                                    ? `${audio.pitchMedianHz} Hz`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  PITCH RANGE (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable && audio.pitchRangeHz != null
+                                    ? `${audio.pitchRangeHz} Hz`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  VOICE-ACTIVE TIME
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable &&
+                                  audio.voiceActivityDurationSeconds != null
+                                    ? `${audio.voiceActivityDurationSeconds}s`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  VOLUME VARIATION (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {audioAvailable && audio.volumeVariationPct != null
+                                    ? `${audio.volumeVariationPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+                            </div>
+
+                            {speech.fillerWordList && speech.fillerWordList.length > 0 && (
+                              <div className="pt-1 flex items-center gap-2 text-[11px] font-mono text-[#6B635B]">
+                                <span className="text-[#9B2C2C] font-semibold">
+                                  Transcript-Detected Filler Phrases:
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {speech.fillerWordList.map((w, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="px-1.5 py-0.5 bg-[#FAF0F0] text-[#9B2C2C] rounded border border-[#F8D7DA]"
+                                    >
+                                      &quot;{w}&quot;
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Multimodal Dimension: Video & Computer Vision Telemetry Matrix */}
+                      {(() => {
+                        const vision =
+                          activeTurn.multimodalAnalysis?.vision ||
+                          activeTurn.visionTelemetry || {
+                            centerBrightnessProxy: null,
+                            frameMotionProxy: null,
+                            faceDetectedPct: null,
+                            cameraFacingPct: null,
+                            headYawDegrees: null,
+                            headRollDegrees: null,
+                            headMovementIndex: null,
+                            expressionActivityPct: null,
+                            postureAlignmentPct: null,
+                            bodyMovementIndex: null,
+                          };
+                        const visionMetadata =
+                          activeTurn.multimodalAnalysis?.vision?.metadata;
+                        const visionAvailable =
+                          visionMetadata?.metricStatus === "estimated" ||
+                          visionMetadata?.metricStatus === "measured";
+                        const visionUsesLandmarks =
+                          visionMetadata?.metricSource === "mediapipe_face_pose";
+
+                        return (
+                          <div className="p-4 sm:p-5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg space-y-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3]/60 pb-2.5">
+                              <div className="flex items-center gap-2">
+                                <Eye className="w-4 h-4 text-[#211A16]" />
+                                <span className="text-xs font-semibold font-mono uppercase tracking-wider text-[#211A16]">
+                                  VIDEO &amp; COMPUTER VISION TELEMETRY
+                                </span>
+                              </div>
+                            </div>
+
+                            <AnalysisMetadata metadata={visionMetadata} />
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  FACE-DETECTED FRAMES
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.faceDetectedPct != null
+                                    ? `${vision.faceDetectedPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  CAMERA-ORIENTED GAZE (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.cameraFacingPct != null
+                                    ? `${vision.cameraFacingPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  HEAD YAW / ROLL (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable &&
+                                  vision.headYawDegrees != null &&
+                                  vision.headRollDegrees != null
+                                    ? `${vision.headYawDegrees}° / ${vision.headRollDegrees}°`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  HEAD MOVEMENT INDEX
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.headMovementIndex != null
+                                    ? vision.headMovementIndex
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  EXPRESSION ACTIVITY (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable &&
+                                  vision.expressionActivityPct != null
+                                    ? `${vision.expressionActivityPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  UPPER-BODY ALIGNMENT (EST.)
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable &&
+                                  vision.postureAlignmentPct != null
+                                    ? `${vision.postureAlignmentPct}%`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  BODY MOVEMENT INDEX
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.bodyMovementIndex != null
+                                    ? vision.bodyMovementIndex
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  FRAME BRIGHTNESS PROXY
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.centerBrightnessProxy != null
+                                    ? `${vision.centerBrightnessProxy} / 255`
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+
+                              <div className="p-2.5 bg-white border border-[#E2DDD3] rounded-md space-y-1">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B]">
+                                  FRAME MOTION PROXY
+                                </span>
+                                <div className="text-base font-bold font-mono text-[#211A16]">
+                                  {visionAvailable && vision.frameMotionProxy != null
+                                    ? vision.frameMotionProxy
+                                    : "Unavailable"}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] font-mono text-[#6B635B]">
+                              <span>
+                                {visionUsesLandmarks
+                                  ? "Local landmark-derived estimates are approximate: head pitch is not measured, gaze depends on camera position, expression activity is not emotion detection, and posture/movement is not a judgment of intent or interview quality."
+                                  : visionMetadata?.metricSource === "pixel_proxy"
+                                  ? "Legacy brightness and frame-motion proxies do not detect people, faces, gaze, expressions, head pose, or posture."
+                                  : "No usable local camera analysis is available for this response."}
+                              </span>
+                              <span className="text-[#968E85] shrink-0">
+                                {visionUsesLandmarks
+                                  ? "Local MediaPipe face/pose and pixel analysis"
+                                  : "Local low-resolution pixel sampling"}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Follow-Up Probe Context if Triggered */}
                       {activeTurn.followUpQuestion && (
@@ -736,7 +1284,7 @@ export default function InterviewReplayViewer({
                             Adaptive Follow-Up Triggered
                           </div>
                           <p className="text-xs text-[#211A16] italic leading-snug">
-                            "{activeTurn.followUpQuestion}"
+                            &quot;{activeTurn.followUpQuestion}&quot;
                           </p>
                         </div>
                       )}

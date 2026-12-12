@@ -55,7 +55,7 @@ export function PageHeader({
 
         <div className="flex items-center gap-3 shrink-0">
           {date && (
-            <span className="text-[10px] sm:text-[11px] font-mono tracking-widest text-[#968E85] uppercase">
+            <span className="text-xs font-mono text-[#766E65]">
               {date}
             </span>
           )}

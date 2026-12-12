@@ -6,7 +6,6 @@ import {
   Briefcase,
   FolderGit2,
   GraduationCap,
-  Sparkles,
   CheckCircle,
   ExternalLink,
   GitBranch,
@@ -86,10 +85,9 @@ export default function ResumeAnalysisViewer({
                 variant="primary"
                 size="md"
                 onClick={onApplyToProfile}
-                leftIcon={Sparkles}
-                className="text-xs tracking-wider"
+                leftIcon={CheckCircle}
               >
-                Auto-Fill Profile Details
+                Auto-fill profile details
               </Button>
             )}
           </div>

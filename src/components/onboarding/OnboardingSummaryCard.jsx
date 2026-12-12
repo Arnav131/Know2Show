@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Sparkles,
   AlertCircle,
   FileText,
   Globe,
@@ -31,30 +30,30 @@ export default function OnboardingSummaryCard({
 }) {
   return (
     <div className="space-y-5">
-      {/* 1. Supporting AI Checkpoint Banner (Level 2 Surface) */}
-      <div className="bg-[#ECE7DD] border border-[#D8D2C5] rounded-lg p-4 sm:p-5 space-y-2.5">
+      {/* 1. Supporting Checkpoint Banner */}
+      <div className="bg-[#EFECE4] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl p-4 sm:p-5 space-y-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="w-6 h-6 rounded-md bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
             </div>
             <div>
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#211A16]">
-                AI Profile Calibration Complete
+              <h3 className="text-xs font-medium text-[#211A16]">
+                Profile calibration complete
               </h3>
-              <p className="text-[11.5px] text-[#6B635B]">
-                Your candidate baseline and target role have been synchronized.
+              <p className="text-xs text-[#5C544C]">
+                Your candidate baseline and target role are synchronized.
               </p>
             </div>
           </div>
 
-          <Badge variant="espresso" size="sm" className="self-start sm:self-auto font-semibold">
-            Ready to Launch
+          <Badge variant="signal" size="sm" className="self-start sm:self-auto">
+            Ready to launch
           </Badge>
         </div>
 
-        <p className="text-xs sm:text-[13px] text-[#6B635B] leading-relaxed pt-1 border-t border-[#D8D2C5]/70">
-          KNOW2SHOW will calibrate adaptive interview questions, technical depth, and evaluation rubrics based on this finalized candidate dossier.
+        <p className="text-xs text-[#5C544C] leading-relaxed pt-2 border-t border-[#E2DDD3]">
+          Know2Show calibrates adaptive interview questions, technical depth, and evaluation rubrics from this profile.
         </p>
       </div>
 
@@ -160,7 +159,7 @@ export default function OnboardingSummaryCard({
                   Executive Summary / Bio
                 </p>
                 <p className="text-xs sm:text-[13px] text-[#6B635B] leading-relaxed italic">
-                  "{profileData.bio}"
+                  &quot;{profileData.bio}&quot;
                 </p>
               </div>
             )}

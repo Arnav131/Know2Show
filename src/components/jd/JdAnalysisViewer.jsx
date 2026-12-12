@@ -6,7 +6,6 @@ import {
   Code,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Layers,
   ListOrdered,
   Award,
@@ -58,9 +57,9 @@ export default function JdAnalysisViewer({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4.5 border-b border-[#D8D2C5]">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 bg-[#EFECE4] border border-[#D8D2C5] text-[#211A16] text-[10.5px] font-mono font-medium uppercase tracking-wider rounded flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#211A16]" />
-              JD Analyzed
+            <span className="px-2 py-0.5 bg-[#EFECE4] border border-[#D8D2C5] text-[#211A16] text-xs font-mono font-medium rounded flex items-center gap-1">
+              <Target className="w-3 h-3 text-[#211A16]" strokeWidth={1.5} />
+              JD analyzed
             </span>
             {sourceName && (
               <span className="text-[11px] font-mono text-[#968E85] truncate max-w-xs">

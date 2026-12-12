@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { curveLinear } from "d3-shape";
 import {
   TrendingUp,
   TrendingDown,
@@ -13,7 +14,6 @@ import {
   RotateCcw,
   Target,
   Award,
-  Sparkles,
   Calendar,
   Layers,
   ChevronRight,
@@ -24,6 +24,11 @@ import {
   Zap,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout";
+import { Grid } from "@/components/charts/grid";
+import { Line } from "@/components/charts/line";
+import { LineChart } from "@/components/charts/line-chart";
+import { ChartTooltip } from "@/components/charts/tooltip/chart-tooltip";
+import { XAxis } from "@/components/charts/x-axis";
 import {
   Button,
   ScoreDisplay,
@@ -31,6 +36,8 @@ import {
   ProgressBar,
   AiInsightBlock,
 } from "@/components/ui";
+
+const SCORE_CHART_MARGIN = { top: 35, right: 25, bottom: 35, left: 25 };
 
 export default function InterviewHistoryProgress({
   sessions = [],
@@ -258,30 +265,57 @@ export default function InterviewHistoryProgress({
       .toUpperCase();
   };
 
-  // SVG Score Trend Chart Coordinates Calculator
-  const chartCoordinates = useMemo(() => {
-    if (chronologicalSessions.length <= 1) return null;
+  const chartData = useMemo(() => {
+    return chronologicalSessions
+      .flatMap((session, index) => {
+        const rawDate = session.endedAt || session.createdAt;
+        const date = rawDate == null ? null : new Date(rawDate);
+        const score = Number(session.overallScore);
+        if (
+          !date ||
+          !Number.isFinite(date.getTime()) ||
+          !Number.isFinite(score)
+        ) {
+          return [];
+        }
 
-    const width = 600;
-    const height = 140;
-    const padX = 40;
-    const padY = 24;
-
-    const points = chronologicalSessions.map((s, idx) => {
-      const score = Math.min(100, Math.max(0, Math.round(s.overallScore)));
-      const x =
-        padX +
-        (idx / (chronologicalSessions.length - 1)) * (width - 2 * padX);
-      const y = height - padY - (score / 100) * (height - 2 * padY);
-      return { x, y, score, session: s, idx };
-    });
-
-    const pathD = points.reduce((acc, pt, i) => {
-      return i === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
-    }, "");
-
-    return { width, height, points, pathD };
+        return [
+          {
+            date,
+            value: Math.min(100, Math.max(0, Math.round(score))),
+            round: index + 1,
+            session,
+          },
+        ];
+      })
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
   }, [chronologicalSessions]);
+
+  const getChartPointFromEvent = (event) => {
+    const svg =
+      event.target instanceof Element ? event.target.closest("svg") : null;
+    if (!svg || !event.currentTarget.contains(svg) || chartData.length === 0) {
+      return null;
+    }
+
+    const bounds = svg.getBoundingClientRect();
+    const plotWidth =
+      bounds.width - SCORE_CHART_MARGIN.left - SCORE_CHART_MARGIN.right;
+    if (plotWidth <= 0) return null;
+
+    const plotX = event.clientX - bounds.left - SCORE_CHART_MARGIN.left;
+    const ratio = Math.min(1, Math.max(0, plotX / plotWidth));
+    const firstDate = chartData[0].date.getTime();
+    const lastDate = chartData[chartData.length - 1].date.getTime();
+    const targetTime = firstDate + ratio * (lastDate - firstDate);
+
+    return chartData.reduce((nearest, point) =>
+      Math.abs(point.date.getTime() - targetTime) <
+      Math.abs(nearest.date.getTime() - targetTime)
+        ? point
+        : nearest
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -424,138 +458,71 @@ export default function InterviewHistoryProgress({
               Score Trajectory Across Completed Sessions
             </h2>
             <p className="text-xs text-[#6B635B]">
-              Restrained longitudinal score curve tracking evaluation progression across rounds.
+              Straight-line score progression across completed interview dates.
             </p>
           </div>
 
           <span className="text-[10.5px] font-mono text-[#968E85] uppercase tracking-wider">
-            {chronologicalSessions.length} Data Points
+            {chartData.length} Data Points
           </span>
         </div>
 
-        {/* State A: Multiple Completed Sessions (Render SVG Trend Chart) */}
-        {chronologicalSessions.length > 1 && chartCoordinates && (
+        {/* State A: Multiple Completed Sessions */}
+        {chartData.length > 1 && (
           <div className="space-y-4">
-            <div className="relative w-full overflow-x-auto bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 sm:p-6">
-              <svg
-                viewBox={`0 0 ${chartCoordinates.width} ${chartCoordinates.height}`}
-                className="w-full h-44 sm:h-48 overflow-visible"
+              <div
+                className="relative w-full bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 sm:p-6"
+                onClick={(event) => {
+                  const point = getChartPointFromEvent(event);
+                  if (point) setSelectedSession(point.session);
+                }}
+                onMouseLeave={() => setHoveredSession(null)}
+                onMouseMove={(event) => {
+                  const point = getChartPointFromEvent(event);
+                  if (point) setHoveredSession(point.session);
+                }}
               >
-                {/* Horizontal Reference Grid Lines */}
-                {[25, 50, 75, 100].map((gridVal) => {
-                  const y =
-                    chartCoordinates.height -
-                    24 -
-                    (gridVal / 100) * (chartCoordinates.height - 48);
-                  return (
-                    <g key={gridVal}>
-                      <line
-                        x1="30"
-                        y1={y}
-                        x2={chartCoordinates.width - 30}
-                        y2={y}
-                        stroke="#E2DDD3"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="24"
-                        y={y + 3}
-                        textAnchor="end"
-                        fontSize="9"
-                        fill="#968E85"
-                        fontFamily="monospace"
-                      >
-                        {gridVal}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Score Progression Line */}
-                <path
-                  d={chartCoordinates.pathD}
-                  fill="none"
-                  stroke="#211A16"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-
-                {/* Data Points */}
-                {chartCoordinates.points.map((pt, i) => {
-                  const isSelected = activeSelectedSession?.id === pt.session.id;
-                  const isHovered = hoveredSession?.id === pt.session.id;
-
-                  return (
-                    <g
-                      key={pt.session.id || i}
-                      className="cursor-pointer"
-                      onClick={() => setSelectedSession(pt.session)}
-                      onMouseEnter={() => setHoveredSession(pt.session)}
-                      onMouseLeave={() => setHoveredSession(null)}
-                    >
-                      {/* Outer hit target area */}
-                      <circle cx={pt.x} cy={pt.y} r="16" fill="transparent" />
-
-                      {/* Selection Ring Indicator */}
-                      {isSelected && (
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r="10"
-                          fill="none"
-                          stroke="#211A16"
-                          strokeWidth="1.5"
-                          strokeDasharray="2 2"
-                        />
-                      )}
-
-                      {/* Point halo & center */}
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isSelected ? 6.5 : isHovered ? 5.5 : 4.5}
-                        fill="#211A16"
-                        className="transition-all duration-150"
-                      />
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isSelected ? 2.5 : isHovered ? 2.2 : 1.8}
-                        fill="#F7F5F0"
-                        className="transition-all duration-150"
-                      />
-
-                      {/* Score Label above point */}
-                      <text
-                        x={pt.x}
-                        y={pt.y - (isSelected ? 13 : 10)}
-                        textAnchor="middle"
-                        fontSize="10"
-                        fontWeight={isSelected || isHovered ? "bold" : "600"}
-                        fill="#211A16"
-                        fontFamily="monospace"
-                      >
-                        {pt.score}
-                      </text>
-
-                      {/* Session Number / Date below */}
-                      <text
-                        x={pt.x}
-                        y={chartCoordinates.height - 6}
-                        textAnchor="middle"
-                        fontSize="8.5"
-                        fill={isSelected ? "#211A16" : isHovered ? "#211A16" : "#6B635B"}
-                        fontWeight={isSelected || isHovered ? "600" : "normal"}
-                        fontFamily="monospace"
-                      >
-                        R{i + 1} ({formatSessionDate(pt.session.endedAt || pt.session.createdAt).slice(0, 6)})
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
+                <LineChart
+                  data={chartData}
+                  margin={SCORE_CHART_MARGIN}
+                  aspectRatio="2.5 / 1"
+                >
+                  <Grid
+                    horizontal
+                    vertical={false}
+                    stroke="#E2DDD3"
+                    strokeDasharray="4,4"
+                  />
+                  <Line
+                    dataKey="value"
+                    stroke="#211A16"
+                    strokeWidth={3}
+                    curve={curveLinear}
+                    showMarkers
+                    markers={{
+                      fill: "#FAF9F5",
+                      stroke: "#211A16",
+                    }}
+                  />
+                  <XAxis />
+                  <ChartTooltip
+                    showDatePill
+                    showCrosshair
+                    showDots
+                    rows={(point) => [
+                      {
+                        color: "#211A16",
+                        label: "Interview round",
+                        value: `Round ${point.round}`,
+                      },
+                      {
+                        color: "#211A16",
+                        label: "Overall score",
+                        value: `${point.value}/100`,
+                      },
+                    ]}
+                  />
+                </LineChart>
             </div>
 
             {/* Selected Session Detail & Audit Action Bar (Persistent Selection) */}
@@ -905,9 +872,8 @@ export default function InterviewHistoryProgress({
                         variant={isCompleted ? "primary" : "secondary"}
                         size="sm"
                         rightIcon={ArrowRight}
-                        className="text-[11px] font-semibold tracking-wider uppercase py-1.5 px-3"
                       >
-                        {isCompleted ? "REPLAY AUDIT" : "RESUME ROUND"}
+                        {isCompleted ? "Replay audit" : "Resume round"}
                       </Button>
                     </Link>
                   </div>
@@ -921,26 +887,26 @@ export default function InterviewHistoryProgress({
       {/* ========================================================================= */}
       {/* 5. CURRENT PROGRESS SUMMARY & NEXT PRACTICE DIRECTIVE */}
       {/* ========================================================================= */}
-      <div className="p-6 bg-[#ECE7DD] border border-[#D8D2C5] rounded-xl flex flex-col md:flex-row items-center justify-between gap-5">
+      <div className="p-6 bg-[#EFECE4] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl flex flex-col md:flex-row items-center justify-between gap-5">
         <div className="space-y-1 text-center md:text-left">
-          <div className="flex items-center justify-center md:justify-start gap-1.5 text-[10px] font-mono uppercase tracking-widest text-[#6B635B] font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-[#211A16]" />
-            CONTINUOUS REHEARSAL DIRECTIVE
+          <div className="flex items-center justify-center md:justify-start gap-1.5 text-xs font-mono text-[#5C544C]">
+            <Target className="w-3.5 h-3.5 text-[#A64B2A]" strokeWidth={1.5} />
+            <span>Next practice focus</span>
           </div>
-          <h4 className="text-sm sm:text-base font-semibold text-[#211A16]">
+          <h4 className="text-sm sm:text-base font-medium text-[#211A16]">
             {repeatedGapsAnalysis.repeatedGaps.length > 0
               ? `Prioritize targeted rehearsal on: ${repeatedGapsAnalysis.repeatedGaps[0].name}`
               : "Ready for your next adaptive evaluation round."}
           </h4>
-          <p className="text-xs text-[#6B635B] max-w-xl">
+          <p className="text-xs text-[#5C544C] max-w-xl">
             Simulate realistic technical and behavioral scenarios to strengthen competency depth before live interviews.
           </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <Link href="/dashboard">
-            <Button variant="secondary" size="sm" className="text-xs">
-              DASHBOARD
+            <Button variant="secondary" size="sm">
+              Dashboard
             </Button>
           </Link>
           <Link href="/interview/setup">
@@ -948,9 +914,8 @@ export default function InterviewHistoryProgress({
               variant="primary"
               size="sm"
               rightIcon={ArrowRight}
-              className="text-xs uppercase tracking-wider font-semibold"
             >
-              START TARGETED PRACTICE
+              Start targeted practice
             </Button>
           </Link>
         </div>

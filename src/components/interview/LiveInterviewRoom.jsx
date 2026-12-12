@@ -28,6 +28,8 @@ import {
 import { useMediaPermissions } from "@/hooks/useMediaPermissions";
 import { useMediaRecorder } from "@/hooks/useMediaRecorder";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useAudioTelemetry } from "@/hooks/useAudioTelemetry";
+import { useVisionTelemetry } from "@/hooks/useVisionTelemetry";
 import { PageContainer } from "@/components/layout";
 import { Button, ScoreDisplay, Badge, ProgressBar } from "@/components/ui";
 import InterviewReplayViewer from "@/components/interview/InterviewReplayViewer";
@@ -83,6 +85,8 @@ export default function LiveInterviewRoom({ initialSession }) {
   const processorRef = useRef(null);
   const micSourceRef = useRef(null);
   const initialQuestionSpokenRef = useRef(false);
+  const responseStartedAtRef = useRef(null);
+  const promptCompletedAtRef = useRef(null);
 
   // Hardware hook
   const {
@@ -114,6 +118,7 @@ export default function LiveInterviewRoom({ initialSession }) {
     interimTranscript,
     isSpeaking,
     isSupported: sttSupported,
+    speechError,
     startListening,
     stopListening,
     resetTranscript,
@@ -121,13 +126,56 @@ export default function LiveInterviewRoom({ initialSession }) {
     cancelSpeech,
   } = useSpeechRecognition();
 
+  const {
+    startCapture: startAudioCapture,
+    stopCapture: stopAudioCapture,
+    resetCapture: resetAudioCapture,
+    getSnapshot: getAudioSnapshot,
+  } = useAudioTelemetry(stream, audioEnabled);
+
+  useEffect(() => {
+    if (speechError) stopAudioCapture();
+  }, [speechError, stopAudioCapture]);
+
+  // On-device Face/Pose Landmarker analysis; raw frames remain in the browser.
+  const {
+    getSnapshot: getVisionSnapshot,
+    resetMetrics: resetVisionMetrics,
+  } = useVisionTelemetry(
+    videoRef,
+    videoEnabled && Boolean(stream) && !isComplete
+  );
+
   // Local answer draft
   const [answerDraft, setAnswerDraft] = useState("");
+  const [answerSource, setAnswerSource] = useState("typed");
+
+  useEffect(() => {
+    if (
+      (spokenTranscript || interimTranscript) &&
+      responseStartedAtRef.current == null
+    ) {
+      responseStartedAtRef.current = Date.now();
+    }
+  }, [spokenTranscript, interimTranscript]);
+
+  useEffect(() => {
+    responseStartedAtRef.current = null;
+    promptCompletedAtRef.current = null;
+    resetAudioCapture();
+    resetVisionMetrics();
+  }, [activeQuestion?.id, resetAudioCapture, resetVisionMetrics]);
 
   // Sync spoken transcript to answer draft
   useEffect(() => {
     if (spokenTranscript) {
-      setAnswerDraft(spokenTranscript);
+      const updateDraft = setTimeout(() => {
+        setAnswerDraft(spokenTranscript);
+        setAnswerSource((previousSource) =>
+          previousSource === "mixed" ? "mixed" : "speech_recognition"
+        );
+      }, 0);
+      return () => clearTimeout(updateDraft);
     }
   }, [spokenTranscript]);
 
@@ -147,6 +195,10 @@ export default function LiveInterviewRoom({ initialSession }) {
 
   // Request hardware stream on mount & cleanup on unmount
   useEffect(() => {
+    if (isComplete || initialSession?.status === "COMPLETED") {
+      return;
+    }
+
     requestMedia(
       initialSession?.enableVideo ?? true,
       initialSession?.enableAudio ?? true
@@ -157,7 +209,7 @@ export default function LiveInterviewRoom({ initialSession }) {
       stopRecording();
       cancelSpeech();
     };
-  }, [requestMedia, stopMedia, stopRecording, cancelSpeech, initialSession]);
+  }, [requestMedia, stopMedia, stopRecording, cancelSpeech, initialSession, isComplete]);
 
   // Timer interval for question
   useEffect(() => {
@@ -189,6 +241,20 @@ export default function LiveInterviewRoom({ initialSession }) {
     }
     return pcm.buffer;
   };
+
+  // Speak initial question on entry or when activeQuestion changes (when WS engine is not connected)
+  useEffect(() => {
+    if (!wsConnected && activeQuestion?.questionText && !isComplete) {
+      const introText = activeQuestion.isFollowUp
+        ? `Let me probe deeper into this. ${activeQuestion.questionText}`
+        : `Question ${currentQuestionIndex + 1}. ${activeQuestion.questionText}`;
+
+      promptCompletedAtRef.current = null;
+      speakText(introText, () => {
+        promptCompletedAtRef.current = Date.now();
+      });
+    }
+  }, [wsConnected, activeQuestion, currentQuestionIndex, isComplete, speakText]);
 
   const stopVoiceStream = (sendEndEvent = true) => {
     if (processorRef.current) {
@@ -459,6 +525,15 @@ export default function LiveInterviewRoom({ initialSession }) {
       .padStart(2, "0")}`;
   };
 
+  const stopInterviewMedia = async () => {
+    await stopRecording();
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
+    stopMedia();
+  };
+
   // Submit answer over real-time WebSocket
   const sendAnswerOverWs = (answerText) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
@@ -509,23 +584,170 @@ export default function LiveInterviewRoom({ initialSession }) {
       setSubmissionError("Please speak or write your answer before submitting.");
       return;
     }
-    sendAnswerOverWs(finalAnswer);
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      sendAnswerOverWs(finalAnswer);
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setSubmissionError("");
+      stopListening();
+      stopAudioCapture();
+      cancelSpeech();
+
+      const payload = {
+        sessionId: session.id,
+        questionId: activeQuestion.id,
+        answerText: finalAnswer,
+        answerSource,
+        timeTakenSeconds: questionSeconds,
+        responseDurationSeconds:
+          responseStartedAtRef.current == null
+            ? null
+            : Math.max(
+                0,
+                Math.round((Date.now() - responseStartedAtRef.current) / 100) / 10
+              ),
+        audioTelemetry: getAudioSnapshot(),
+        visionTelemetry: getVisionSnapshot(),
+      };
+
+      const res = await fetch("/api/interview/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        const validationDetails = data.details
+          ? Object.entries(data.details)
+              .flatMap(([field, messages]) =>
+                (Array.isArray(messages) ? messages : []).map(
+                  (message) => `${field}: ${message}`
+                )
+              )
+              .join("; ")
+          : "";
+        throw new Error(
+          validationDetails
+            ? `${data.error || "Request failed"}: ${validationDetails}`
+            : data.error || "Failed to evaluate answer."
+        );
+      }
+
+      if (data.transcript) {
+        setTranscriptHistory(data.transcript);
+      }
+
+      setAnswerDraft("");
+      setAnswerSource("typed");
+      responseStartedAtRef.current = null;
+      resetAudioCapture();
+      resetVisionMetrics();
+      resetTranscript();
+      setQuestionSeconds(0);
+
+      if (data.isComplete) {
+        await stopInterviewMedia();
+        setFeedbackSummary(data.feedbackSummary);
+        setIsComplete(true);
+        speakText(
+          "Great job! That concludes all questions for this session. I have compiled your executive interview report."
+        );
+      } else if (data.nextQuestion) {
+        setActiveQuestion(data.nextQuestion);
+        setCurrentQuestionIndex(data.currentQuestionIndex);
+      }
+    } catch (err) {
+      console.error("Submission error:", err);
+      setSubmissionError(err.message || "Error submitting answer.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Handle Skip Question
   const handleSkipQuestion = async () => {
     if (isSubmitting) return;
-    sendAnswerOverWs("[Candidate opted to skip this question]");
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      sendAnswerOverWs("[Candidate opted to skip this question]");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setSubmissionError("");
+      stopListening();
+      stopAudioCapture();
+      cancelSpeech();
+
+      const payload = {
+        sessionId: session.id,
+        questionId: activeQuestion.id,
+        answerText: "[Candidate opted to skip this question]",
+        answerSource: "typed",
+        isSkipped: true,
+        timeTakenSeconds: questionSeconds,
+        responseDurationSeconds: null,
+        visionTelemetry: getVisionSnapshot(),
+      };
+
+      const res = await fetch("/api/interview/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to process skipped question.");
+      }
+
+      if (data.transcript) {
+        setTranscriptHistory(data.transcript);
+      }
+
+      setAnswerDraft("");
+      setAnswerSource("typed");
+      responseStartedAtRef.current = null;
+      resetAudioCapture();
+      resetVisionMetrics();
+      resetTranscript();
+      setQuestionSeconds(0);
+
+      if (data.isComplete) {
+        await stopInterviewMedia();
+        setFeedbackSummary(data.feedbackSummary);
+        setIsComplete(true);
+        speakText(
+          "That concludes all questions for this session. I have compiled your executive interview report."
+        );
+      } else if (data.nextQuestion) {
+        setActiveQuestion(data.nextQuestion);
+        setCurrentQuestionIndex(data.currentQuestionIndex);
+      }
+    } catch (err) {
+      console.error("Skip error:", err);
+      setSubmissionError(err.message || "Error skipping question.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Toggle voice streaming (16 kHz mono PCM16 over WebSocket -> Silero VAD + Faster-Whisper)
   const handleToggleVoice = async () => {
     if (isVoiceStreaming) {
       stopVoiceStream(true);
+      stopAudioCapture();
       return;
     }
     if (isListening) {
       stopListening();
+      stopAudioCapture();
       return;
     }
 
@@ -563,7 +785,17 @@ export default function LiveInterviewRoom({ initialSession }) {
     }
 
     if (sttSupported) {
-      startListening();
+      if (!startListening()) return;
+      if (promptCompletedAtRef.current == null) {
+        promptCompletedAtRef.current = Date.now();
+      }
+      startAudioCapture(promptCompletedAtRef.current);
+      if (answerDraft.trim()) {
+        setAnswerSource("mixed");
+      } else {
+        setAnswerSource("speech_recognition");
+        responseStartedAtRef.current = null;
+      }
     } else {
       setSubmissionError("Microphone stream unavailable; please type your answer.");
     }
@@ -573,7 +805,10 @@ export default function LiveInterviewRoom({ initialSession }) {
   const handleReplayQuestion = () => {
     if (activeQuestion?.questionText) {
       stopKokoroPlayback();
-      speakText(activeQuestion.questionText);
+      promptCompletedAtRef.current = null;
+      speakText(activeQuestion.questionText, () => {
+        promptCompletedAtRef.current = Date.now();
+      });
     }
   };
 
@@ -641,12 +876,12 @@ export default function LiveInterviewRoom({ initialSession }) {
 
           {/* Center Progress Indicator */}
           <div className="flex flex-col items-center gap-1">
-            <span className="text-[11px] font-mono tracking-wider uppercase text-[#211A16] font-medium">
-              QUESTION {currentQuestionNumber} OF {totalQuestions}
+            <span className="text-xs font-mono tabular-nums text-[#211A16] font-medium">
+              Question {currentQuestionNumber} of {totalQuestions}
             </span>
-            <div className="w-28 sm:w-36 bg-[#E2DDD3] h-[2px] rounded-full overflow-hidden">
+            <div className="w-28 sm:w-36 bg-[#E2DDD3] h-1 rounded-full overflow-hidden">
               <div
-                className="bg-[#211A16] h-full rounded-full transition-all duration-300"
+                className="bg-[#211A16] h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -662,17 +897,17 @@ export default function LiveInterviewRoom({ initialSession }) {
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#FAF9F5] border border-[#E2DDD3] rounded-md text-xs font-mono text-[#211A16]">
-              <Clock className="w-3.5 h-3.5 text-[#6B635B]" />
+            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#FAF9F5] border border-[#E2DDD3] rounded-md text-xs font-mono tabular-nums text-[#211A16]">
+              <Clock className="w-3.5 h-3.5 text-[#5C544C]" strokeWidth={1.5} />
               <span>{formatTime(questionSeconds)}</span>
             </div>
 
             <button
               type="button"
               onClick={() => router.push("/dashboard")}
-              className="text-[10px] font-mono uppercase tracking-wider text-[#6B635B] hover:text-[#9B2C2C] px-2 py-1 rounded transition-colors"
+              className="text-xs font-mono text-[#5C544C] hover:text-[#9B2C2C] px-2 py-1 rounded transition-colors cursor-pointer"
             >
-              EXIT
+              Exit
             </button>
           </div>
         </div>
@@ -729,15 +964,9 @@ export default function LiveInterviewRoom({ initialSession }) {
               {isSpeaking || isKokoroSpeaking ? (
                 <div className="flex items-center gap-2 py-1 px-3 bg-[#EFECE4] border border-[#E2DDD3] rounded-md text-[11px] font-mono text-[#211A16] w-full justify-between">
                   <div className="flex items-center gap-2">
-                    {/* Restrained audio waveform bars */}
-                    <div className="flex items-center gap-0.5 h-3.5">
-                      <span className="w-1 bg-[#211A16] h-2 animate-pulse rounded-full" />
-                      <span className="w-1 bg-[#211A16] h-3.5 animate-pulse rounded-full delay-75" />
-                      <span className="w-1 bg-[#211A16] h-2.5 animate-pulse rounded-full delay-150" />
-                      <span className="w-1 bg-[#211A16] h-1.5 animate-pulse rounded-full delay-100" />
-                    </div>
-                    <span className="italic">
-                      {isKokoroSpeaking ? "Kokoro AI speaking..." : "AI speaking prompt..."}
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#A64B2A]" />
+                    <span>
+                      {isKokoroSpeaking ? "Kokoro AI speaking..." : "Speaking prompt..."}
                     </span>
                   </div>
                   <button
@@ -894,7 +1123,7 @@ export default function LiveInterviewRoom({ initialSession }) {
               </div>
               <div className="w-full bg-[#E2DDD3] rounded-full h-1 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#211A16] transition-all duration-75"
+                  className="h-full rounded-full bg-[#211A16] transition-[width] duration-75"
                   style={{ width: `${audioLevel}%` }}
                 />
               </div>
@@ -902,17 +1131,18 @@ export default function LiveInterviewRoom({ initialSession }) {
           </div>
 
           {/* Candidate Response Workspace Card */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 sm:p-5 space-y-3.5">
+          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between border-b border-[#E2DDD3]/60 pb-3">
-              <span className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B635B]">
-                CANDIDATE RESPONSE
+              <span className="text-xs font-medium text-[#5C544C]">
+                Candidate response
               </span>
 
               {(Boolean(stream && wsConnected) || sttSupported) && (
                 <button
                   type="button"
                   onClick={handleToggleVoice}
-                  className={`px-3 py-1.5 rounded-md text-[11px] font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all ${isListening || isVoiceStreaming
+                  title="Use on-device speech recognition"
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer ${isListening || isVoiceStreaming
                       ? "bg-[#9B2C2C] text-white border border-[#9B2C2C]"
                       : "bg-[#211A16] text-[#F7F5F0] hover:bg-[#352B25] border border-[#211A16]"
                     }`}
@@ -920,12 +1150,12 @@ export default function LiveInterviewRoom({ initialSession }) {
                   {isListening || isVoiceStreaming ? (
                     <>
                       <Square className="w-3 h-3 fill-current" />
-                      <span>STOP RECORDING</span>
+                      <span>Stop recording</span>
                     </>
                   ) : (
                     <>
-                      <Mic className="w-3.5 h-3.5" />
-                      <span>RECORD VOICE</span>
+                      <Mic className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Record locally</span>
                     </>
                   )}
                 </button>
@@ -934,16 +1164,16 @@ export default function LiveInterviewRoom({ initialSession }) {
 
             {/* Live Streaming Audio Indicator */}
             {(isListening || isVoiceStreaming) && (
-              <div className="p-2.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-md text-xs text-[#211A16] flex items-center justify-between">
+              <div className="p-2.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-lg text-xs text-[#211A16] flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9B2C2C] animate-ping" />
-                  <span className="font-mono text-[11px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#9B2C2C] animate-pulse" />
+                  <span className="font-mono text-xs">
                     {isVoiceStreaming
                       ? "Streaming 16kHz audio to Silero VAD + Whisper..."
                       : "Transcribing speech..."}
                   </span>
                 </span>
-                <span className="text-[11px] font-mono text-[#6B635B] italic max-w-[200px] truncate">
+                <span className="text-xs font-mono text-[#5C544C] max-w-[200px] truncate">
                   {interimTranscript && `"${interimTranscript.slice(-35)}"`}
                 </span>
               </div>
@@ -954,12 +1184,28 @@ export default function LiveInterviewRoom({ initialSession }) {
               <textarea
                 ref={answerTextareaRef}
                 value={answerDraft}
-                onChange={(e) => setAnswerDraft(e.target.value)}
-                placeholder="Speak clearly using your microphone, or type your answer directly here..."
+                onChange={(e) => {
+                  if (responseStartedAtRef.current == null && e.target.value) {
+                    responseStartedAtRef.current = Date.now();
+                  }
+                  setAnswerDraft(e.target.value);
+                  setAnswerSource(isListening ? "mixed" : "typed");
+                }}
+                placeholder={
+                  sttSupported
+                    ? "Speak using on-device voice input, or type your answer here..."
+                    : "Type your answer here..."
+                }
                 rows={5}
                 disabled={isSubmitting}
                 className="w-full bg-white border border-[#E2DDD3] rounded-md p-3.5 text-sm sm:text-[14.5px] text-[#211A16] placeholder:text-[#968E85] focus:outline-none focus:border-[#211A16] focus:ring-1 focus:ring-[#211A16]/20 resize-none font-sans leading-relaxed"
               />
+
+              {speechError && (
+                <p role="status" className="text-xs text-[#9B2C2C]">
+                  {speechError}
+                </p>
+              )}
 
               <div className="flex items-center justify-between text-[10.5px] font-mono text-[#968E85]">
                 <span>
@@ -973,6 +1219,8 @@ export default function LiveInterviewRoom({ initialSession }) {
                     type="button"
                     onClick={() => {
                       setAnswerDraft("");
+                      setAnswerSource("typed");
+                      responseStartedAtRef.current = null;
                       resetTranscript();
                     }}
                     className="hover:text-[#9B2C2C] transition-colors flex items-center gap-1 uppercase"
