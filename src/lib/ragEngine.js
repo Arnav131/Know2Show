@@ -86,37 +86,87 @@ const INTERVIEW_PLAN_JSON_SCHEMA = {
  */
 export async function generatePersonalizedInterviewPlan({
   profile,
+  candidateProfile,
   targetRole,
   resumeAnalysis,
   jdAnalysis,
+  skillGap = null,
   overrideFocusTopics = [],
+  excludeQuestions = [],
+  sessionType = "MIXED",
+  questionCount = null,
 }) {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
+  const resolvedProfile = profile || candidateProfile;
+  const effectiveSkillGap = jdAnalysis?.skillGap || skillGap || null;
+
   // Compile RAG Context
-  const candidateSeniority = profile?.seniorityLevel || "MID";
-  const candidateYearsExp = profile?.experienceYears ?? 2;
-  const candidateSkills = (profile?.skills || []).concat(resumeAnalysis?.technologies || []).join(", ");
-  const candidateProjects = (resumeAnalysis?.projects || []).map((p) => `${p.title}: ${p.description}`).join(" | ");
+  const candidateSeniority =
+    resolvedProfile?.seniorityLevel || resumeAnalysis?.seniorityLevel || "MID";
+  const candidateYearsExp =
+    resolvedProfile?.experienceYears ?? resumeAnalysis?.totalYearsExp ?? 2;
+  const categorizedSkills = Array.isArray(resumeAnalysis?.skills)
+    ? resumeAnalysis.skills.flatMap((cat) => (Array.isArray(cat?.items) ? cat.items : []))
+    : [];
+  const candidateSkills = Array.from(
+    new Set([
+      ...(resolvedProfile?.skills || []),
+      ...(resumeAnalysis?.technologies || []),
+      ...categorizedSkills,
+    ])
+  ).join(", ");
+  const candidateProjects = (resumeAnalysis?.projects || [])
+    .map((p) => `${p.title}: ${p.description}`)
+    .join(" | ");
+  const candidateExperience = (resumeAnalysis?.experience || [])
+    .map((e) => `${e.role || "Engineer"} at ${e.company || "Company"}: ${e.description || ""}`)
+    .slice(0, 4)
+    .join(" | ");
 
   const roleTitle = targetRole?.roleTitle || "Software Engineer";
   const companyType = targetRole?.companyType || "FAANG";
   const difficulty = targetRole?.difficulty || "MEDIUM";
-  const focusTopics = Array.from(new Set([...(targetRole?.focusTopics || []), ...overrideFocusTopics])).join(", ");
+  const focusTopics = Array.from(
+    new Set([...(targetRole?.focusTopics || []), ...overrideFocusTopics])
+  ).join(", ");
 
   const requiredTechs = jdAnalysis?.requiredTechnologies?.join(", ") || "General Engineering";
-  const missingCriticalSkills = jdAnalysis?.skillGap?.missingCriticalSkills?.join(", ") || "None identified";
-  const matchedSkills = jdAnalysis?.skillGap?.matchingSkills?.join(", ") || "General Stack";
+  const missingCriticalSkills =
+    effectiveSkillGap?.missingCriticalSkills?.join(", ") || "None identified";
+  const matchedSkills = effectiveSkillGap?.matchingSkills?.join(", ") || "General Stack";
+
+  const trimmedExcluded = Array.from(
+    new Set((excludeQuestions || []).map((q) => String(q || "").trim()).filter(Boolean))
+  ).slice(0, 20);
+  const exclusionSection =
+    trimmedExcluded.length > 0
+      ? `\n--- PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT OR PARAPHRASE) ---\n${trimmedExcluded
+          .map((q, idx) => `${idx + 1}. ${q}`)
+          .join("\n")}\nYou MUST generate completely fresh questions covering different concepts, scenarios, and angles than any item above.\n`
+      : "";
+
+  const normalizedType = String(sessionType || "MIXED").toUpperCase();
+  const targetCount =
+    typeof questionCount === "number" && questionCount >= 3 ? Math.min(questionCount, 10) : 6;
+  const sessionMixGuidance =
+    normalizedType === "BEHAVIORAL" || normalizedType === "HR"
+      ? `Generate ${targetCount} BEHAVIORAL / culture-fit STAR questions tailored to the candidate's past projects and role expectations (avoid algorithm puzzles).`
+      : normalizedType === "TECHNICAL"
+        ? `Generate ${targetCount} TECHNICAL, SYSTEM_DESIGN, and GAP_PROBING questions deeply grounded in the candidate's stack (${candidateSkills || "General Engineering"}) and missing skills (${missingCriticalSkills}).`
+        : `Generate a balanced ${targetCount}-question blueprint across TECHNICAL, SYSTEM_DESIGN, GAP_PROBING, and BEHAVIORAL categories. Ensure at least 1-2 questions specifically probe the candidate's missing critical skills (${missingCriticalSkills}).`;
 
   const userContextPrompt = `
-Generate a Personalized Mock Interview Plan for this Candidate:
+Generate a Personalized Mock Interview Plan for this Candidate (Session Type: ${normalizedType}):
 
 --- CANDIDATE PROFILE ---
+- Headline: ${resolvedProfile?.headline || resumeAnalysis?.headline || roleTitle}
 - Seniority Level: ${candidateSeniority} (${candidateYearsExp} years experience)
-- Primary Skills: ${candidateSkills || "Full-Stack Software Engineering"}
-- Key Highlighted Projects: ${candidateProjects || "Full-stack web application development"}
+- Primary Skills & Stack: ${candidateSkills || "Full-Stack Software Engineering"}
+- Work Experience Highlights: ${candidateExperience || "Not specified"}
+- Key Highlighted Projects: ${candidateProjects || "Not specified"}
 
 --- TARGET ROLE & GOAL ---
 - Target Role Title: ${roleTitle}
@@ -128,8 +178,8 @@ Generate a Personalized Mock Interview Plan for this Candidate:
 - Required Technologies for Job: ${requiredTechs}
 - Matched Strengths: ${matchedSkills}
 - MISSING CRITICAL SKILLS (MUST PROBE IN GAP_PROBING QUESTIONS): ${missingCriticalSkills}
-
-Generate a balanced 5-to-8 question blueprint. Ensure at least 1-2 questions specifically probe the candidate's missing critical skills (${missingCriticalSkills}).
+${exclusionSection}
+${sessionMixGuidance}
 `;
 
   const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
@@ -142,7 +192,7 @@ Generate a balanced 5-to-8 question blueprint. Ensure at least 1-2 questions spe
         systemInstruction: RAG_PLAN_SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
         responseSchema: INTERVIEW_PLAN_JSON_SCHEMA,
-        temperature: 0.2, // Slightly higher for varied questions, yet structured
+        temperature: 0.65,
       },
     })
   );

@@ -92,7 +92,7 @@ export default function ResumeUploadDropzone({ onAnalysisComplete, disabled = fa
 
       setAnalysisStep("Finalizing structured profile...");
       if (onAnalysisComplete) {
-        onAnalysisComplete(json.data, file.name);
+        onAnalysisComplete(json.data, file.name, json.fileMetadata || null);
       }
     } catch (err) {
       console.error("Resume analysis failed:", err);
@@ -127,7 +127,7 @@ export default function ResumeUploadDropzone({ onAnalysisComplete, disabled = fa
       }
 
       if (onAnalysisComplete) {
-        onAnalysisComplete(json.data, "Pasted Resume Text");
+        onAnalysisComplete(json.data, "Pasted Resume Text", json.fileMetadata || null);
       }
     } catch (err) {
       console.error("Text analysis failed:", err);

@@ -100,6 +100,8 @@ async def _handle_voice_turn(
         graph_t0 = time.perf_counter()
         turn_resp, emitted = await runtime.submit_turn(session_id, transcript.text)
         graph_ms = (time.perf_counter() - graph_t0) * 1000.0
+    except WebSocketDisconnect:
+        raise
     except Exception as exc:
         logger.warning("Voice turn failed for session=%s: %s", session_id, type(exc).__name__)
         await _emit_error(

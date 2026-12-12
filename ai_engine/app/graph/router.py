@@ -9,6 +9,19 @@ ADVANCE_SCORE_THRESHOLD = 4.0
 
 RouteDecision = Literal["ask_followup", "next_competency", "report"]
 
+_SKIP_MARKERS = {
+    "[candidate opted to skip this question]",
+    "skip",
+    "skip question",
+    "pass",
+}
+
+
+def is_skip_answer(text: str) -> bool:
+    """Return True if the candidate explicitly chose to skip the active question."""
+    normalized = " ".join((text or "").lower().split())
+    return normalized in _SKIP_MARKERS
+
 
 def route(state: InterviewState) -> RouteDecision:
     """Decide the next interview transition deterministically from state."""
@@ -22,7 +35,11 @@ def route(state: InterviewState) -> RouteDecision:
     score = state.last_weighted_score if state.last_weighted_score is not None else 0.0
     is_last_competency = (state.current_competency_idx + 1) >= total_competencies
 
-    if score >= ADVANCE_SCORE_THRESHOLD or state.follow_up_count >= MAX_FOLLOW_UPS_PER_QUESTION:
+    if (
+        is_skip_answer(state.latest_answer)
+        or score >= ADVANCE_SCORE_THRESHOLD
+        or state.follow_up_count >= MAX_FOLLOW_UPS_PER_QUESTION
+    ):
         return "report" if is_last_competency else "next_competency"
 
     return "ask_followup"

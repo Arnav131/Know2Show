@@ -58,6 +58,9 @@ export default function OnboardingPage() {
     difficulty: "MEDIUM",
   });
 
+  const [resumeAnalysisData, setResumeAnalysisData] = useState(null);
+  const [jdAnalysisData, setJdAnalysisData] = useState(null);
+
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -112,6 +115,8 @@ export default function OnboardingPage() {
       const payload = {
         profile: profileData,
         targetRole: targetRoleData,
+        resumeAnalysis: resumeAnalysisData,
+        jdAnalysis: jdAnalysisData,
       };
 
       const response = await fetch("/api/onboarding", {
@@ -187,6 +192,7 @@ export default function OnboardingPage() {
             <CandidateProfileForm
               data={profileData}
               onChange={setProfileData}
+              onResumeParsed={setResumeAnalysisData}
               errors={errors}
               onNext={handleStep1Next}
             />
@@ -196,6 +202,7 @@ export default function OnboardingPage() {
             <TargetRoleForm
               data={targetRoleData}
               onChange={setTargetRoleData}
+              onJdParsed={setJdAnalysisData}
               errors={errors}
               onBack={() => {
                 setCurrentStep(1);

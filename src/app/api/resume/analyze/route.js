@@ -8,6 +8,54 @@ import { parsedResumeSchema } from "@/lib/validations/resume";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
+function synthesizeResumeRawText(resume) {
+  if (!resume || typeof resume !== "object") return null;
+  const parts = [];
+  if (resume.candidateName) parts.push(`Candidate: ${resume.candidateName}`);
+  if (resume.headline) parts.push(`Headline: ${resume.headline}`);
+  if (resume.totalYearsExp != null || resume.seniorityLevel) {
+    parts.push(`Experience: ${resume.totalYearsExp ?? 0} years (${resume.seniorityLevel || "MID"})`);
+  }
+  if (Array.isArray(resume.technologies) && resume.technologies.length > 0) {
+    parts.push(`Technologies: ${resume.technologies.join(", ")}`);
+  }
+  if (Array.isArray(resume.skills) && resume.skills.length > 0) {
+    const skillLines = resume.skills
+      .map((s) => `${s.category || "Skills"}: ${(s.items || []).join(", ")}`)
+      .join(" | ");
+    parts.push(`Skills: ${skillLines}`);
+  }
+  if (Array.isArray(resume.experience) && resume.experience.length > 0) {
+    const expLines = resume.experience
+      .map(
+        (e) =>
+          `${e.role || "Role"} at ${e.company || "Company"} (${e.startDate || ""} - ${
+            e.isCurrent ? "Present" : e.endDate || ""
+          }): ${e.description || ""} ${(e.achievements || []).join(" ")}`
+      )
+      .join("\n");
+    parts.push(`Work Experience:\n${expLines}`);
+  }
+  if (Array.isArray(resume.projects) && resume.projects.length > 0) {
+    const projLines = resume.projects
+      .map(
+        (p) =>
+          `${p.title || "Project"} (${(p.technologiesUsed || []).join(", ")}): ${
+            p.description || ""
+          } ${(p.highlights || []).join(" ")}`
+      )
+      .join("\n");
+    parts.push(`Projects:\n${projLines}`);
+  }
+  if (Array.isArray(resume.education) && resume.education.length > 0) {
+    const eduLines = resume.education
+      .map((ed) => `${ed.degree || ""} ${ed.fieldOfStudy || ""} - ${ed.institution || ""}`)
+      .join("; ");
+    parts.push(`Education: ${eduLines}`);
+  }
+  return parts.length > 0 ? parts.join("\n\n") : null;
+}
+
 export async function POST(req) {
   try {
     const session = await getServerSession(authOptions);
@@ -73,6 +121,9 @@ export async function POST(req) {
 
       fileMetadata.fileName = file.name;
       fileMetadata.fileSize = file.size;
+      if (mimeType === "text/plain" || mimeType === "text/markdown" || file.name.endsWith(".txt")) {
+        fileMetadata.rawText = buffer.toString("utf-8");
+      }
 
       // Extract via Gemini
       parsedResumeData = await analyzeResume({
@@ -106,6 +157,9 @@ export async function POST(req) {
     }
 
     const finalResume = validatedData.success ? validatedData.data : parsedResumeData;
+    if (!fileMetadata.rawText || !fileMetadata.rawText.trim()) {
+      fileMetadata.rawText = synthesizeResumeRawText(finalResume);
+    }
 
     // Persist or link to Profile if profile exists
     try {
@@ -156,6 +210,7 @@ export async function POST(req) {
       success: true,
       message: "Resume analyzed successfully!",
       data: finalResume,
+      fileMetadata,
     });
   } catch (error) {
     console.error("Error in POST /api/resume/analyze:", error);

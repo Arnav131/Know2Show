@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimiter } from "@/lib/redis";
 import { onboardingSubmissionSchema } from "@/lib/validations/onboarding";
+import { calculateSkillGap } from "@/lib/jdParser";
 
 export async function POST(req) {
   try {
@@ -47,9 +48,9 @@ export async function POST(req) {
       );
     }
 
-    const { profile, targetRole } = validationResult.data;
+    const { profile, targetRole, resumeAnalysis, jdAnalysis } = validationResult.data;
 
-    // Execute database transaction to save profile, target role, and update user onboarding status
+    // Execute database transaction to save profile, target role, optional resume/JD analysis, and onboarding status
     const result = await prisma.$transaction(async (tx) => {
       // 1. Upsert Candidate Profile
       const savedProfile = await tx.profile.upsert({
@@ -94,6 +95,90 @@ export async function POST(req) {
           difficulty: targetRole.difficulty,
         },
       });
+
+      // 2b. Persist ResumeAnalysis if uploaded during Step 1
+      let savedResume = null;
+      if (resumeAnalysis && typeof resumeAnalysis === "object") {
+        const parsedResume = resumeAnalysis.data || resumeAnalysis;
+        const meta = resumeAnalysis.fileMetadata || {};
+        savedResume = await tx.resumeAnalysis.upsert({
+          where: { profileId: savedProfile.id },
+          update: {
+            fileName: meta.fileName || parsedResume.fileName || null,
+            fileSize: meta.fileSize || parsedResume.fileSize || null,
+            rawText: meta.rawText || parsedResume.rawText || null,
+            candidateName: parsedResume.candidateName || null,
+            headline: parsedResume.headline || profile.headline || null,
+            totalYearsExp: parsedResume.totalYearsExp ?? profile.experienceYears ?? 0,
+            seniorityLevel: parsedResume.seniorityLevel || profile.seniorityLevel || "MID",
+            skills: parsedResume.skills || [],
+            technologies: parsedResume.technologies || [],
+            experience: parsedResume.experience || [],
+            projects: parsedResume.projects || [],
+            education: parsedResume.education || [],
+          },
+          create: {
+            profileId: savedProfile.id,
+            fileName: meta.fileName || parsedResume.fileName || null,
+            fileSize: meta.fileSize || parsedResume.fileSize || null,
+            rawText: meta.rawText || parsedResume.rawText || null,
+            candidateName: parsedResume.candidateName || null,
+            headline: parsedResume.headline || profile.headline || null,
+            totalYearsExp: parsedResume.totalYearsExp ?? profile.experienceYears ?? 0,
+            seniorityLevel: parsedResume.seniorityLevel || profile.seniorityLevel || "MID",
+            skills: parsedResume.skills || [],
+            technologies: parsedResume.technologies || [],
+            experience: parsedResume.experience || [],
+            projects: parsedResume.projects || [],
+            education: parsedResume.education || [],
+          },
+        });
+      }
+
+      // 2c. Persist JdAnalysis if uploaded during Step 2 (recomputing skillGap if resume is now available)
+      if (jdAnalysis && typeof jdAnalysis === "object") {
+        const parsedJd = jdAnalysis.data || jdAnalysis;
+        const meta = jdAnalysis.fileMetadata || {};
+        const resumeForGap =
+          savedResume ||
+          (await tx.resumeAnalysis.findUnique({ where: { profileId: savedProfile.id } }));
+        const computedSkillGap = resumeForGap
+          ? calculateSkillGap(resumeForGap, parsedJd)
+          : jdAnalysis.skillGap || parsedJd.skillGap || null;
+
+        await tx.jdAnalysis.upsert({
+          where: { targetRoleId: savedTargetRole.id },
+          update: {
+            fileName: meta.fileName || parsedJd.fileName || null,
+            fileSize: meta.fileSize || parsedJd.fileSize || null,
+            rawText: meta.rawText || parsedJd.rawText || null,
+            roleTitle: parsedJd.roleTitle || savedTargetRole.roleTitle,
+            seniorityLevel: parsedJd.seniorityLevel || "MID",
+            companyType: parsedJd.companyType || savedTargetRole.companyType,
+            requiredSkills: parsedJd.requiredSkills || [],
+            requiredTechnologies: parsedJd.requiredTechnologies || [],
+            responsibilities: parsedJd.responsibilities || [],
+            roleExpectations: parsedJd.roleExpectations || {},
+            keyFocusAreas: parsedJd.keyFocusAreas || [],
+            skillGap: computedSkillGap,
+          },
+          create: {
+            targetRoleId: savedTargetRole.id,
+            fileName: meta.fileName || parsedJd.fileName || null,
+            fileSize: meta.fileSize || parsedJd.fileSize || null,
+            rawText: meta.rawText || parsedJd.rawText || null,
+            roleTitle: parsedJd.roleTitle || savedTargetRole.roleTitle,
+            seniorityLevel: parsedJd.seniorityLevel || "MID",
+            companyType: parsedJd.companyType || savedTargetRole.companyType,
+            requiredSkills: parsedJd.requiredSkills || [],
+            requiredTechnologies: parsedJd.requiredTechnologies || [],
+            responsibilities: parsedJd.responsibilities || [],
+            roleExpectations: parsedJd.roleExpectations || {},
+            keyFocusAreas: parsedJd.keyFocusAreas || [],
+            skillGap: computedSkillGap,
+          },
+        });
+      }
 
       // 3. Mark User as onboarded
       await tx.user.update({

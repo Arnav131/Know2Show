@@ -1,5 +1,6 @@
 """LangGraph node implementations for the interview state machine."""
 
+import inspect
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -19,10 +20,7 @@ from app.scoring.schemas import (
     TurnRecord,
 )
 
-JudgeCallable = Callable[
-    [Question, str, dict[str, float]],
-    Awaitable[JudgeResult | EvaluatedAnswer],
-]
+JudgeCallable = Callable[..., Awaitable[JudgeResult | EvaluatedAnswer]]
 
 
 async def stub_judge(
@@ -240,7 +238,30 @@ def make_judge_node(
         if question is None:
             raise ValueError("Cannot judge without an active question")
 
-        raw_result = await active_judge(question, state.latest_answer, state.role_pack.rubric)
+        asked_prompt = state.pending_prompt or question.text
+        prior_follow_ups = [
+            t.question_text
+            for t in state.turns
+            if t.question_id == question.id and t.question_text
+        ]
+        sig_params = inspect.signature(active_judge).parameters
+        accepts_context = "asked_prompt" in sig_params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+        )
+        if accepts_context:
+            raw_result = await active_judge(
+                question,
+                state.latest_answer,
+                state.role_pack.rubric,
+                asked_prompt=asked_prompt,
+                prior_follow_ups=prior_follow_ups,
+            )
+        else:
+            raw_result = await active_judge(
+                question,
+                state.latest_answer,
+                state.role_pack.rubric,
+            )
         if isinstance(raw_result, EvaluatedAnswer):
             weighted = raw_result.weighted_score
             dropped = raw_result.dropped_criteria

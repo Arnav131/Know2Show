@@ -14,7 +14,7 @@ const SUGGESTED_SKILLS = [
   "Python", "PostgreSQL", "System Design", "GraphQL", "Docker"
 ];
 
-export default function CandidateProfileForm({ data, onChange, errors = {}, onNext }) {
+export default function CandidateProfileForm({ data, onChange, onResumeParsed, errors = {}, onNext }) {
   const [extractedResume, setExtractedResume] = useState(null);
   const [resumeSourceName, setResumeSourceName] = useState("");
   const [isApplied, setIsApplied] = useState(false);
@@ -23,9 +23,12 @@ export default function CandidateProfileForm({ data, onChange, errors = {}, onNe
     onChange({ ...data, [field]: value });
   };
 
-  const handleResumeAnalysisComplete = (parsedData, sourceName) => {
+  const handleResumeAnalysisComplete = (parsedData, sourceName, fileMetadata = null) => {
     setExtractedResume(parsedData);
     setResumeSourceName(sourceName);
+    if (onResumeParsed) {
+      onResumeParsed({ data: parsedData, fileMetadata });
+    }
     applyResumeToForm(parsedData);
   };
 

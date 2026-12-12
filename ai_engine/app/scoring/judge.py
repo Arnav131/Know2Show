@@ -39,7 +39,13 @@ Return ONLY valid JSON matching this schema:
 }
 Every evidence value MUST be an exact verbatim quote copied from the candidate transcript.
 Do not invent quotes. If the candidate gave no relevant evidence for a criterion, score it 1 and
-quote the closest actual phrase they said (or omit speculative claims)."""
+quote the closest actual phrase they said (or omit speculative claims).
+
+FOLLOW-UP NON-REPETITION RULE:
+NEVER repeat, rephrase, or paraphrase the original question or any prompt listed under
+Previously Asked Prompts. If follow_up is non-null, it MUST explore a distinct, specific angle
+(e.g., edge cases, time/space complexity, failure modes, trade-offs, or concrete implementation)
+that has not already been asked; otherwise set follow_up to null."""
 
 
 class JudgeOutputError(ValueError):
@@ -86,6 +92,8 @@ def _build_judge_messages(
     rubric_weights: dict[str, float],
     rubric_descriptions: dict[str, str] | None,
     transcript: str,
+    asked_prompt: str | None = None,
+    prior_follow_ups: list[str] | None = None,
 ) -> list[SystemMessage | HumanMessage]:
     criteria_lines = []
     for criterion, weight in rubric_weights.items():
@@ -97,12 +105,22 @@ def _build_judge_messages(
     rubric_block = "\n".join(criteria_lines)
     safe_transcript = _DELIMITER_TAG_RE.sub("[redacted-tag]", transcript)
 
-    human_body = (
-        f"Question:\n{question}\n\n"
-        f"Ideal answer points:\n{ideal_lines}\n\n"
-        f"Rubric criteria:\n{rubric_block}\n\n"
+    prompt_parts = [f"Question:\n{question}"]
+    if asked_prompt and asked_prompt.strip() and asked_prompt.strip() != question.strip():
+        prompt_parts.append(f"Active Follow-Up Asked Now:\n{asked_prompt.strip()}")
+    if prior_follow_ups:
+        deduped_prior = [p.strip() for p in dict.fromkeys(prior_follow_ups) if p and p.strip()]
+        if deduped_prior:
+            prior_block = "\n".join(f"- {p}" for p in deduped_prior)
+            prompt_parts.append(
+                f"Previously Asked Prompts (DO NOT REPEAT OR PARAPHRASE):\n{prior_block}"
+            )
+    prompt_parts.append(f"Ideal answer points:\n{ideal_lines}")
+    prompt_parts.append(f"Rubric criteria:\n{rubric_block}")
+    prompt_parts.append(
         f"<candidate_transcript_untrusted>\n{safe_transcript}\n</candidate_transcript_untrusted>"
     )
+    human_body = "\n\n".join(prompt_parts)
     return [
         SystemMessage(content=_JUDGE_SYSTEM_PROMPT),
         HumanMessage(content=human_body),
@@ -142,6 +160,8 @@ async def evaluate_answer(
     rubric_weights: dict[str, float],
     transcript: str,
     rubric_descriptions: dict[str, str] | None = None,
+    asked_prompt: str | None = None,
+    prior_follow_ups: list[str] | None = None,
     llm: Runnable | None = None,
 ) -> EvaluatedAnswer:
     """Evaluate a candidate transcript using a tool-free LLM, retrying once on invalid JSON."""
@@ -152,6 +172,8 @@ async def evaluate_answer(
         rubric_weights=rubric_weights,
         rubric_descriptions=rubric_descriptions,
         transcript=transcript,
+        asked_prompt=asked_prompt,
+        prior_follow_ups=prior_follow_ups,
     )
 
     last_error: Exception | None = None
@@ -186,6 +208,9 @@ def make_llm_judge(llm: Runnable | None = None) -> Any:
         question: Question,
         transcript: str,
         rubric: dict[str, float],
+        *,
+        asked_prompt: str | None = None,
+        prior_follow_ups: list[str] | None = None,
     ) -> EvaluatedAnswer:
         return await evaluate_answer(
             question=question.text,
@@ -193,6 +218,8 @@ def make_llm_judge(llm: Runnable | None = None) -> Any:
             rubric_weights=rubric,
             rubric_descriptions=question.rubric,
             transcript=transcript,
+            asked_prompt=asked_prompt,
+            prior_follow_ups=prior_follow_ups,
             llm=llm,
         )
 

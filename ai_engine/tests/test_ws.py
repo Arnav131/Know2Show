@@ -139,3 +139,52 @@ def test_ws_replay_on_reconnect_and_never_sends_scores(tmp_path: Path) -> None:
                     assert "weighted_score" not in ev["data"]
 
             assert out2["type"] == "session.completed"
+
+
+async def test_handle_voice_turn_reraises_disconnect_without_error_event(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from app.api.storage import SessionStore
+    from app.api.ws import _handle_voice_turn
+    from app.voice.stt import TranscriptResult
+
+    store = await SessionStore.open(tmp_path / "ws_disc.db")
+    await store.create_session(session_id="sess_disc", role_name="test")
+
+    class _DisconnectedWS:
+        async def send_text(self, _text: str) -> None:
+            raise WebSocketDisconnect()
+
+    async def _fake_get_hints(_session_id: str) -> list[str]:
+        return []
+
+    async def _fake_stt(_pcm: bytes, _hints: list[str]) -> TranscriptResult:
+        return TranscriptResult(text="sample transcript", provider="faster-whisper", words=[])
+
+    async def _fail_submit(_session_id: str, _text: str):
+        raise AssertionError("submit_turn should not run after disconnect")
+
+    runtime = SimpleNamespace(
+        store=store,
+        settings=SimpleNamespace(audio_storage_dir=str(tmp_path / "audio")),
+        get_voice_hints=_fake_get_hints,
+        stt_fn=_fake_stt,
+        submit_turn=_fail_submit,
+    )
+
+    try:
+        with pytest.raises(WebSocketDisconnect):
+            await _handle_voice_turn(
+                websocket=_DisconnectedWS(),
+                runtime=runtime,
+                session_id="sess_disc",
+                consent_store_audio=False,
+                audio_pcm=b"\x01\x00" * 100,
+                vad_elapsed_ms=10.0,
+                end_reason="silence",
+            )
+
+        events = await store.get_ws_events_after("sess_disc", 0)
+        assert [e.type for e in events] == ["transcript.final"]
+    finally:
+        await store.close()
