@@ -1,6 +1,6 @@
 """Versioned /v1 REST endpoints protected by backend X-API-Key auth."""
 
-from typing import Any, Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 

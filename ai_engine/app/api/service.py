@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from langchain_core.messages import HumanMessage, SystemMessage
 from langchain.mcp.adapter import MCPAdapterTarget
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command
 from pypdf import PdfReader
@@ -164,7 +164,9 @@ def _deterministic_jd_parse(document_text: str) -> dict[str, Any]:
         "roleTitle": role_title,
         "seniorityLevel": seniority,
         "companyType": "TECH_COMPANY",
-        "requiredSkills": [{"category": "Core Requirements", "items": technologies}] if technologies else [],
+        "requiredSkills": (
+            [{"category": "Core Requirements", "items": technologies}] if technologies else []
+        ),
         "requiredTechnologies": technologies,
         "responsibilities": responsibilities,
         "roleExpectations": {
@@ -187,19 +189,39 @@ def _deterministic_interview_plan(payload: GeneratePlanRequest) -> dict[str, Any
     q_diff = "HARD" if difficulty in {"HARD", "FAANG_LEVEL"} else difficulty
     focus_topics = list(role.get("overrideFocusTopics") or role.get("focusTopics") or [])
     missing_skills = list(gap.get("missingCriticalSkills") or [])
-    topics = (missing_skills + focus_topics + ["System Architecture", "API Design", "Testing & Reliability"])[:6]
+    topics = (
+        missing_skills
+        + focus_topics
+        + ["System Architecture", "API Design", "Testing & Reliability"]
+    )[:6]
 
     questions = []
-    categories = ["GAP_PROBING", "TECHNICAL", "SYSTEM_DESIGN", "TECHNICAL", "BEHAVIORAL", "GAP_PROBING"]
+    categories = [
+        "GAP_PROBING",
+        "TECHNICAL",
+        "SYSTEM_DESIGN",
+        "TECHNICAL",
+        "BEHAVIORAL",
+        "GAP_PROBING",
+    ]
     for idx in range(6):
         topic = topics[idx % len(topics)]
         cat = categories[idx]
         if cat == "BEHAVIORAL":
-            q_text = f"Tell me about a time you had to resolve a difficult technical trade-off involving {topic}."
+            q_text = (
+                f"Tell me about a time you had to resolve a difficult "
+                f"technical trade-off involving {topic}."
+            )
         elif cat == "SYSTEM_DESIGN":
-            q_text = f"How would you design a scalable, fault-tolerant service for {role_title} focusing on {topic}?"
+            q_text = (
+                f"How would you design a scalable, fault-tolerant service "
+                f"for {role_title} focusing on {topic}?"
+            )
         else:
-            q_text = f"Walk through how you apply {topic} in production and the key failure modes to watch for."
+            q_text = (
+                f"Walk through how you apply {topic} in production "
+                f"and the key failure modes to watch for."
+            )
         questions.append(
             {
                 "id": f"q_{idx + 1}",
@@ -209,18 +231,26 @@ def _deterministic_interview_plan(payload: GeneratePlanRequest) -> dict[str, Any
                 "focusTopic": topic,
                 "questionText": q_text,
                 "contextRationale": f"Targets {topic} for {role_title}.",
-                "hint": f"Cover concrete trade-offs, edge cases, and measurable outcomes for {topic}.",
+                "hint": (
+                    f"Cover concrete trade-offs, edge cases, and "
+                    f"measurable outcomes for {topic}."
+                ),
                 "evaluationRubric": {
                     "expectedConcepts": [topic, "Trade-offs", "Failure handling"],
                     "redFlags": ["Vague generalizations", "No concrete example"],
-                    "idealAnswerSummary": f"Clear architecture and real-world trade-offs for {topic}.",
+                    "idealAnswerSummary": (
+                        f"Clear architecture and real-world trade-offs for {topic}."
+                    ),
                 },
             }
         )
     return {
         "title": f"{role_title} Interview Blueprint",
         "difficulty": difficulty,
-        "summary": f"Calibrated 6-question round for {role_title} covering core stack and skill gaps.",
+        "summary": (
+            f"Calibrated 6-question round for {role_title} "
+            f"covering core stack and skill gaps."
+        ),
         "questions": questions,
     }
 
@@ -610,7 +640,10 @@ class EngineRuntime:
             prompt = (
                 user_prompt
                 if attempt == 0
-                else f"{user_prompt}\n\nIMPORTANT: Your previous output had invalid JSON ({last_err}). Return a single strictly valid, complete JSON object."
+                else (
+                    f"{user_prompt}\n\nIMPORTANT: Your previous output had invalid JSON "
+                    f"({last_err}). Return a single strictly valid, complete JSON object."
+                )
             )
             response = await llm.ainvoke(
                 [
@@ -645,13 +678,15 @@ class EngineRuntime:
         document_text = self._extract_document_text(payload)
         system_prompt = (
             "You are an expert technical recruiter and resume parser. "
-            "Extract candidate information into a single valid JSON object ONLY (no markdown, no prose) "
-            "with keys: candidateName (string), headline (string), bio (string), "
-            "totalYearsExp (integer >= 0), seniorityLevel (one of ENTRY, MID, SENIOR, LEAD, EXECUTIVE), "
+            "Extract candidate information into a single valid JSON object ONLY "
+            "(no markdown, no prose) with keys: candidateName (string), "
+            "headline (string), bio (string), totalYearsExp (integer >= 0), "
+            "seniorityLevel (one of ENTRY, MID, SENIOR, LEAD, EXECUTIVE), "
             "skills (list of {category: string, items: list[string]}), "
-            "technologies (list[string]), "
-            "experience (list of {company, role, startDate, endDate, isCurrent, location, description, technologiesUsed, achievements}), "
-            "projects (list of {title, description, role, technologiesUsed, highlights, githubUrl, liveUrl}), "
+            "technologies (list[string]), experience (list of {company, role, "
+            "startDate, endDate, isCurrent, location, description, "
+            "technologiesUsed, achievements}), projects (list of {title, "
+            "description, role, technologiesUsed, highlights, githubUrl, liveUrl}), "
             "education (list of {institution, degree, fieldOfStudy, graduationYear})."
         )
         try:
@@ -660,7 +695,10 @@ class EngineRuntime:
                 f"Resume Text:\n\n{document_text[:6000]}",
             )
         except Exception as exc:
-            logger.warning("LLM resume parse failed (%s); using local fallback.", type(exc).__name__)
+            logger.warning(
+                "LLM resume parse failed (%s); using local fallback.",
+                type(exc).__name__,
+            )
             return _deterministic_resume_parse(document_text)
 
     async def analyze_jd(self, payload: AnalyzeDocumentRequest) -> dict[str, Any]:
@@ -668,12 +706,15 @@ class EngineRuntime:
         document_text = self._extract_document_text(payload)
         system_prompt = (
             "You are an expert technical recruiter and hiring bar analyst. "
-            "Extract job description details into a single valid JSON object ONLY (no markdown, no prose) "
-            "with keys: roleTitle (string), seniorityLevel (one of ENTRY, MID, SENIOR, LEAD, EXECUTIVE), "
-            "companyType (one of FAANG, STARTUP, ENTERPRISE, FINTECH, PRODUCT, SERVICE_BASED, TECH_COMPANY), "
+            "Extract job description details into a single valid JSON object ONLY "
+            "(no markdown, no prose) with keys: roleTitle (string), "
+            "seniorityLevel (one of ENTRY, MID, SENIOR, LEAD, EXECUTIVE), "
+            "companyType (one of FAANG, STARTUP, ENTERPRISE, FINTECH, PRODUCT, "
+            "SERVICE_BASED, TECH_COMPANY), "
             "requiredSkills (list of {category: string, items: list[string]}), "
             "requiredTechnologies (list[string]), responsibilities (list[string]), "
-            "roleExpectations ({domainKnowledge: list[string], softSkills: list[string], minimumExperienceYears: int}), "
+            "roleExpectations ({domainKnowledge: list[string], "
+            "softSkills: list[string], minimumExperienceYears: int}), "
             "keyFocusAreas (list[string])."
         )
         try:
@@ -682,21 +723,27 @@ class EngineRuntime:
                 f"Job Description Text:\n\n{document_text[:6000]}",
             )
         except Exception as exc:
-            logger.warning("LLM JD parse failed (%s); using local fallback.", type(exc).__name__)
+            logger.warning(
+                "LLM JD parse failed (%s); using local fallback.",
+                type(exc).__name__,
+            )
             return _deterministic_jd_parse(document_text)
 
     async def generate_interview_plan(self, payload: GeneratePlanRequest) -> dict[str, Any]:
         """Generate a personalized 6-question interview blueprint JSON."""
         system_prompt = (
-            "You are a Principal Engineer and Hiring Manager designing a personalized technical & behavioral interview plan. "
+            "You are a Principal Engineer and Hiring Manager designing a "
+            "personalized technical & behavioral interview plan. "
             "Keep each text field concise (1-2 sentences) so the JSON stays compact. "
             "Return a single valid JSON object ONLY (no markdown, no prose) with keys: "
-            "title (string), difficulty (one of EASY, MEDIUM, HARD, FAANG_LEVEL), summary (string), "
-            "questions (list of 6 objects, each with: id (string), order (int), "
+            "title (string), difficulty (one of EASY, MEDIUM, HARD, FAANG_LEVEL), "
+            "summary (string), questions (list of 6 objects, each with: "
+            "id (string), order (int), "
             "category (one of TECHNICAL, GAP_PROBING, BEHAVIORAL, SYSTEM_DESIGN), "
             "difficulty (EASY|MEDIUM|HARD), focusTopic (string), questionText (string), "
             "contextRationale (string), hint (string), "
-            "evaluationRubric ({expectedConcepts: list[string], redFlags: list[string], idealAnswerSummary: string}))."
+            "evaluationRubric ({expectedConcepts: list[string], "
+            "redFlags: list[string], idealAnswerSummary: string}))."
         )
         context_json = json.dumps(payload.model_dump(), default=str)[:6000]
         try:
@@ -705,5 +752,8 @@ class EngineRuntime:
                 f"Candidate & Target Role Context:\n{context_json}",
             )
         except Exception as exc:
-            logger.warning("LLM plan generation failed (%s); using local fallback.", type(exc).__name__)
+            logger.warning(
+                "LLM plan generation failed (%s); using local fallback.",
+                type(exc).__name__,
+            )
             return _deterministic_interview_plan(payload)

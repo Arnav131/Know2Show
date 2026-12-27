@@ -55,7 +55,9 @@ def test_analysis_and_plan_endpoints(tmp_path: Path, monkeypatch) -> None:
                 "roleTitle": "Staff Python Engineer",
                 "seniorityLevel": "SENIOR",
                 "companyType": "PRODUCT",
-                "requiredSkills": [{"category": "Core", "items": ["Python", "Distributed Systems"]}],
+                "requiredSkills": [
+                    {"category": "Core", "items": ["Python", "Distributed Systems"]}
+                ],
                 "requiredTechnologies": ["Python", "PostgreSQL"],
                 "responsibilities": ["Design scalable APIs"],
                 "roleExpectations": {
@@ -156,7 +158,12 @@ def test_deterministic_fallbacks_when_llm_rate_limited(tmp_path: Path, monkeypat
         res = client.post(
             "/v1/analyze/resume",
             headers=headers,
-            json={"raw_text": "Jane Doe\nSenior Backend Engineer\n6 years Python, FastAPI, PostgreSQL, Docker."},
+            json={
+                "raw_text": (
+                    "Jane Doe\nSenior Backend Engineer\n"
+                    "6 years Python, FastAPI, PostgreSQL, Docker."
+                )
+            },
         )
         assert res.status_code == 200
         body = res.json()
@@ -167,7 +174,12 @@ def test_deterministic_fallbacks_when_llm_rate_limited(tmp_path: Path, monkeypat
         jd_res = client.post(
             "/v1/analyze/jd",
             headers=headers,
-            json={"raw_text": "Staff Platform Engineer\nMust know TypeScript, React, Redis, Kubernetes."},
+            json={
+                "raw_text": (
+                    "Staff Platform Engineer\n"
+                    "Must know TypeScript, React, Redis, Kubernetes."
+                )
+            },
         )
         assert jd_res.status_code == 200
         assert "Kubernetes" in jd_res.json()["requiredTechnologies"]
@@ -177,7 +189,11 @@ def test_deterministic_fallbacks_when_llm_rate_limited(tmp_path: Path, monkeypat
             headers=headers,
             json={
                 "candidate_profile": {"seniorityLevel": "SENIOR"},
-                "target_role": {"roleTitle": "Staff Platform Engineer", "difficulty": "HARD", "focusTopics": ["Kubernetes"]},
+                "target_role": {
+                    "roleTitle": "Staff Platform Engineer",
+                    "difficulty": "HARD",
+                    "focusTopics": ["Kubernetes"],
+                },
             },
         )
         assert plan_res.status_code == 200
