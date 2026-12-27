@@ -23,7 +23,7 @@ import {
   Shield,
   Zap,
 } from "lucide-react";
-import { PageContainer } from "@/components/layout";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import { Grid } from "@/components/charts/grid";
 import { Line } from "@/components/charts/line";
 import { LineChart } from "@/components/charts/line-chart";
@@ -48,6 +48,7 @@ export default function InterviewHistoryProgress({
   const [filterType, setFilterType] = useState("ALL"); // 'ALL' | 'COMPLETED' | 'IN_PROGRESS'
   const [hoveredSession, setHoveredSession] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
+  const { searchQuery } = useWorkspace();
 
   // Target role title
   const roleTitle =
@@ -222,14 +223,19 @@ export default function InterviewHistoryProgress({
 
   // Filtered session list for display
   const displayedSessions = useMemo(() => {
+    let base = sessions;
     if (filterType === "COMPLETED") {
-      return sessions.filter((s) => s.status === "COMPLETED");
+      base = sessions.filter((s) => s.status === "COMPLETED");
+    } else if (filterType === "IN_PROGRESS") {
+      base = sessions.filter((s) => s.status !== "COMPLETED");
     }
-    if (filterType === "IN_PROGRESS") {
-      return sessions.filter((s) => s.status !== "COMPLETED");
-    }
-    return sessions;
-  }, [sessions, filterType]);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((s) => {
+      const hay = `${s.interviewType || ""} ${s.difficulty || ""} ${s.status || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [sessions, filterType, searchQuery]);
 
   // Helper duration formatter
   const formatSessionDuration = (session) => {

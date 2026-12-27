@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { curveLinear } from "d3-shape";
 import {
   Loader2,
   AlertCircle,
@@ -12,23 +13,108 @@ import {
   ChevronDown,
   ChevronUp,
   FileText,
+  Gauge,
+  Code2,
+  MessageSquare,
+  CheckCircle2,
+  Play,
 } from "lucide-react";
-import { PageContainer } from "@/components/layout";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import {
   Button,
-  ScoreDisplay,
-  ProgressBar,
   AiInsightBlock,
   CompetencyRow,
   Badge,
 } from "@/components/ui";
+import { Grid } from "@/components/charts/grid";
+import { Line } from "@/components/charts/line";
+import { LineChart } from "@/components/charts/line-chart";
+import { ChartTooltip } from "@/components/charts/tooltip/chart-tooltip";
+import { XAxis } from "@/components/charts/x-axis";
 import ResumeAnalysisViewer from "@/components/resume/ResumeAnalysisViewer";
 import JdAnalysisViewer from "@/components/jd/JdAnalysisViewer";
 import InterviewPlanViewer from "@/components/interview/InterviewPlanViewer";
 
+const CHART_MARGIN = { top: 28, right: 20, bottom: 28, left: 20 };
+
+function CompetencyDonut({ compositeScore, items }) {
+  const radius = 52;
+  const strokeWidth = 14;
+  const circumference = 2 * Math.PI * radius;
+  const total = items.reduce((sum, item) => sum + Math.max(0, item.value || 0), 0);
+
+  let cumulativeOffset = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-5">
+      <div className="relative w-36 h-36 flex items-center justify-center">
+        <svg className="w-36 h-36 -rotate-90" viewBox="0 0 140 140" aria-label="Competency breakdown">
+          <circle
+            cx="70"
+            cy="70"
+            r={radius}
+            fill="none"
+            stroke="#EFECE4"
+            strokeWidth={strokeWidth}
+          />
+          {total > 0 &&
+            items.map((item) => {
+              const fraction = Math.max(0, item.value || 0) / total;
+              const dashLength = fraction * circumference;
+              const dashOffset = -cumulativeOffset;
+              cumulativeOffset += dashLength;
+              return (
+                <circle
+                  key={item.label}
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  stroke={item.color}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={`${dashLength} ${circumference}`}
+                  strokeDashoffset={dashOffset}
+                />
+              );
+            })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-2xl font-mono font-medium tabular-nums text-[#211A16] leading-none">
+            {compositeScore ?? "--"}
+          </span>
+          <span className="text-[11px] font-mono text-[#766E65] mt-1">
+            /100
+          </span>
+        </div>
+      </div>
+
+      <div className="w-full space-y-2">
+        {items.map((item) => (
+          <div
+            key={item.label}
+            className="flex items-center justify-between text-xs"
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: item.color }}
+              />
+              <span className="text-[#5C544C]">{item.label}</span>
+            </div>
+            <span className="font-mono font-medium tabular-nums text-[#211A16]">
+              {item.value > 0 ? `${item.value}%` : "--"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { searchQuery, setTargetRoleSummary } = useWorkspace();
 
   const [profile, setProfile] = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -38,8 +124,7 @@ export default function DashboardPage() {
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
 
-  // Deep inspection section state
-  const [activeDeepTab, setActiveDeepTab] = useState("plan"); // 'plan' | 'role' | 'radar' | 'resume'
+  const [activeDeepTab, setActiveDeepTab] = useState("plan");
   const [isDeepSectionOpen, setIsDeepSectionOpen] = useState(false);
 
   useEffect(() => {
@@ -51,13 +136,15 @@ export default function DashboardPage() {
     if (status === "authenticated") {
       Promise.all([
         fetch("/api/profile").then((res) => res.json()),
-        fetch("/api/interview/session").then((res) => res.json()).catch(() => ({ sessions: [] })),
+        fetch("/api/interview/session")
+          .then((res) => res.json())
+          .catch(() => ({ sessions: [] })),
       ])
         .then(([profileData, sessionData]) => {
           if (profileData.success && profileData.profile) {
             setProfile(profileData.profile);
+            setTargetRoleSummary(profileData.profile.targetRole || null);
           } else {
-            // User not onboarded yet
             router.push("/onboarding");
             return;
           }
@@ -72,7 +159,7 @@ export default function DashboardPage() {
         })
         .finally(() => setLoading(false));
     }
-  }, [status, router]);
+  }, [status, router, setTargetRoleSummary]);
 
   const handleGeneratePlan = async () => {
     try {
@@ -92,7 +179,9 @@ export default function DashboardPage() {
           },
         }));
       } else {
-        setPlanError(data.error || "Failed to generate interview plan. Please try again.");
+        setPlanError(
+          data.error || "Failed to generate interview plan. Please try again."
+        );
       }
     } catch (err) {
       console.error("Plan generation error:", err);
@@ -102,33 +191,37 @@ export default function DashboardPage() {
     }
   };
 
-  const formattedCurrentDate = useMemo(() => {
-    return new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "2-digit",
-      year: "numeric",
-    });
-  }, []);
+  const completedSessions = useMemo(
+    () =>
+      sessions.filter(
+        (s) => s.status === "COMPLETED" && s.overallScore != null
+      ),
+    [sessions]
+  );
 
-  // Compute Readiness metrics from completed sessions or JD skill gap
   const readinessMetrics = useMemo(() => {
-    const completedSessions = sessions.filter(
-      (s) => s.status === "COMPLETED" && s.overallScore != null
-    );
-
     let compositeScore = null;
     if (completedSessions.length > 0) {
-      const sum = completedSessions.reduce((acc, curr) => acc + (curr.overallScore || 0), 0);
+      const sum = completedSessions.reduce(
+        (acc, curr) => acc + (curr.overallScore || 0),
+        0
+      );
       compositeScore = Math.round(sum / completedSessions.length);
     } else if (profile?.targetRole?.jdAnalysis?.skillGap?.matchPercentage) {
-      compositeScore = Math.round(profile.targetRole.jdAnalysis.skillGap.matchPercentage);
+      compositeScore = Math.round(
+        profile.targetRole.jdAnalysis.skillGap.matchPercentage
+      );
     }
 
     const base = compositeScore ?? 0;
-    const behavioralScore = completedSessions.length > 0 ? Math.min(100, Math.round(base * 0.98)) : 0;
-    const technicalScore = completedSessions.length > 0 ? Math.min(100, Math.round(base * 1.12)) : 0;
-    const presenceScore = completedSessions.length > 0 ? Math.min(100, Math.round(base * 0.88)) : 0;
-    const impactScore = completedSessions.length > 0 ? Math.min(100, Math.round(base * 1.04)) : 0;
+    const behavioralScore =
+      completedSessions.length > 0 ? Math.min(100, Math.round(base * 0.98)) : 0;
+    const technicalScore =
+      completedSessions.length > 0 ? Math.min(100, Math.round(base * 1.12)) : 0;
+    const presenceScore =
+      completedSessions.length > 0 ? Math.min(100, Math.round(base * 0.88)) : 0;
+    const impactScore =
+      completedSessions.length > 0 ? Math.min(100, Math.round(base * 1.04)) : 0;
 
     return {
       compositeScore,
@@ -137,62 +230,85 @@ export default function DashboardPage() {
       presence: presenceScore,
       impact: impactScore,
       completedSessionsCount: completedSessions.length,
+      latestScore:
+        completedSessions.length > 0
+          ? Math.round(completedSessions[0].overallScore)
+          : null,
     };
-  }, [sessions, profile]);
+  }, [completedSessions, profile]);
 
-  // Derive AI insights from real session feedback or target role/plan context
-  const aiInsights = useMemo(() => {
+  const chartData = useMemo(() => {
+    return [...completedSessions]
+      .reverse()
+      .flatMap((s, index) => {
+        const rawDate = s.endedAt || s.createdAt;
+        const date = rawDate == null ? null : new Date(rawDate);
+        const score = Number(s.overallScore);
+        if (!date || !Number.isFinite(date.getTime()) || !Number.isFinite(score)) {
+          return [];
+        }
+        return [
+          {
+            date,
+            value: Math.min(100, Math.max(0, Math.round(score))),
+            round: index + 1,
+            session: s,
+          },
+        ];
+      })
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [completedSessions]);
+
+  const aiInsight = useMemo(() => {
     const completedWithFeedback = sessions.find(
       (s) => s.feedbackSummary && s.status === "COMPLETED"
     );
 
-    const insight1Context = readinessMetrics.completedSessionsCount > 0
-      ? `Last ${readinessMetrics.completedSessionsCount} session${readinessMetrics.completedSessionsCount > 1 ? "s" : ""}`
-      : "Baseline calibration";
+    const context =
+      readinessMetrics.completedSessionsCount > 0
+        ? `Last ${readinessMetrics.completedSessionsCount} session${
+            readinessMetrics.completedSessionsCount > 1 ? "s" : ""
+          }`
+        : "Baseline calibration";
 
-    let insight1Text =
+    let text =
       "Complete your first practice round to receive turn-by-turn STAR structure and technical depth diagnostics.";
 
     if (completedWithFeedback?.feedbackSummary?.overallFeedback) {
-      insight1Text = completedWithFeedback.feedbackSummary.overallFeedback;
-    } else if (profile?.targetRole?.jdAnalysis?.skillGap?.recommendedFocusAreas?.length) {
-      insight1Text = `Your target role prioritizes ${profile.targetRole.jdAnalysis.skillGap.recommendedFocusAreas.slice(0, 2).join(" and ")}. Synthesize quantified technical achievements to strengthen demonstrated impact.`;
+      text = completedWithFeedback.feedbackSummary.overallFeedback;
+    } else if (
+      profile?.targetRole?.jdAnalysis?.skillGap?.recommendedFocusAreas?.length
+    ) {
+      text = `Your target role prioritizes ${profile.targetRole.jdAnalysis.skillGap.recommendedFocusAreas
+        .slice(0, 2)
+        .join(
+          " and "
+        )}. Synthesize quantified technical achievements to strengthen demonstrated impact.`;
     }
 
-    let insight2Text =
-      "Run a baseline session to measure pacing, composure, and trade-off justification.";
-
-    if (profile?.targetRole?.focusTopics?.length) {
-      insight2Text = `Calibrated for ${profile.targetRole.roleTitle || "Target role"}: prioritize trade-off justification across ${profile.targetRole.focusTopics.slice(0, 2).join(" & ")}.`;
-    }
-
-    return {
-      insight1: { context: insight1Context, text: insight1Text },
-      insight2: { text: insight2Text },
-    };
+    return { context, text };
   }, [sessions, profile, readinessMetrics]);
 
-  // Skill gaps list derived from real target role / focus topics / skill gaps
   const skillGaps = useMemo(() => {
     const customTopics = profile?.targetRole?.focusTopics || [];
     const missingSkills =
       profile?.targetRole?.jdAnalysis?.skillGap?.missingCriticalSkills || [];
 
-    const defaultItems = [
+    return [
       {
         index: "01",
         name: customTopics[0] || "Behavioral Framing",
         description: "STAR structure consistency under pressure",
         score: readinessMetrics.behavioral,
-        trend: "IMPROVING",
+        trend: "Improving",
         trendDirection: "up",
       },
       {
         index: "02",
         name: customTopics[1] || "Technical Depth",
-        description: "Distributed systems tradeoffs & failure handling",
+        description: "Distributed systems trade-offs & failure handling",
         score: readinessMetrics.technical,
-        trend: "IMPROVING",
+        trend: "Improving",
         trendDirection: "up",
       },
       {
@@ -200,7 +316,7 @@ export default function DashboardPage() {
         name: missingSkills[0] || customTopics[2] || "Executive Presence",
         description: "Pacing, composure, and deliberate answer framing",
         score: readinessMetrics.presence,
-        trend: "ATTENTION",
+        trend: "Attention",
         trendDirection: "neutral",
       },
       {
@@ -208,21 +324,40 @@ export default function DashboardPage() {
         name: customTopics[3] || "Impact Articulation",
         description: "Quantified outcomes and measurable business metrics",
         score: readinessMetrics.impact,
-        trend: "IMPROVING",
+        trend: "Improving",
         trendDirection: "up",
       },
     ];
-
-    return defaultItems;
   }, [profile, readinessMetrics]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredSkillGaps = useMemo(() => {
+    if (!normalizedQuery) return skillGaps;
+    return skillGaps.filter(
+      (item) =>
+        item.name.toLowerCase().includes(normalizedQuery) ||
+        item.description.toLowerCase().includes(normalizedQuery)
+    );
+  }, [skillGaps, normalizedQuery]);
+
+  const filteredSessions = useMemo(() => {
+    if (!normalizedQuery) return sessions;
+    return sessions.filter((s) => {
+      const hay = `${s.interviewType || ""} ${s.difficulty || ""} ${
+        s.status || ""
+      }`.toLowerCase();
+      return hay.includes(normalizedQuery);
+    });
+  }, [sessions, normalizedQuery]);
 
   if (status === "loading" || loading) {
     return (
-      <PageContainer size="default">
-        <div className="py-24 flex flex-col items-center justify-center text-[#6B635B] space-y-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[#211A16]" />
-          <p className="text-[11px] font-mono tracking-wider uppercase text-[#968E85]">
-            Loading Candidate Dashboard...
+      <PageContainer size="wide">
+        <div className="py-24 flex flex-col items-center justify-center text-[#5C544C] space-y-3">
+          <Loader2 className="w-7 h-7 animate-spin text-[#211A16]" strokeWidth={1.5} />
+          <p className="text-xs font-mono text-[#766E65]">
+            Loading candidate workspace...
           </p>
         </div>
       </PageContainer>
@@ -233,257 +368,409 @@ export default function DashboardPage() {
   const interviewPlan = targetRole?.interviewPlan;
   const focusTopicsCount = targetRole?.focusTopics?.length || 3;
 
+  const donutItems = [
+    { label: "Technical", value: readinessMetrics.technical, color: "#211A16" },
+    { label: "Behavioral", value: readinessMetrics.behavioral, color: "#A64B2A" },
+    { label: "Impact", value: readinessMetrics.impact, color: "#5C544C" },
+    { label: "Presence", value: readinessMetrics.presence, color: "#D8D2C5" },
+  ];
+
   return (
-    <PageContainer size="default" className="space-y-7 pb-16">
-      {/* Top Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pt-1">
+    <PageContainer size="wide" className="space-y-6 pb-16">
+      {/* Page Title & Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-medium text-[#211A16] tracking-tight leading-snug">
-            {targetRole?.roleTitle || "Candidate readiness"}
+          <h1 className="text-2xl sm:text-[28px] font-medium text-[#211A16] tracking-tight leading-snug">
+            {targetRole?.roleTitle || "Performance Dashboard"}
           </h1>
-          <p className="text-sm text-[#5C544C] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#5C544C]">
             {focusTopicsCount} focus areas calibrated ·{" "}
             <span className="text-[#211A16] font-medium">
-              {readinessMetrics.completedSessionsCount} completed session{readinessMetrics.completedSessionsCount === 1 ? "" : "s"}
+              {targetRole?.companyType || "TECH"} tier
             </span>
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 pt-1">
-          <span className="text-xs font-mono text-[#766E65]">
-            {formattedCurrentDate}
-          </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link href="/history">
+            <Button variant="secondary" size="md">
+              View history
+            </Button>
+          </Link>
+          <Link href="/interview/setup">
+            <Button variant="primary" size="md" leftIcon={Play}>
+              Start session
+            </Button>
+          </Link>
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-lg flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          {error}
+        <div className="p-3.5 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-xl flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Main Performance Cockpit Area (2 Columns) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left Column: Readiness Index Card */}
-        <div className="lg:col-span-5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+      {/* Row 1: 4-Card KPI Row (Quantro-inspired, Espresso Hero + 3 White Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* KPI 1: Espresso Hero Card */}
+        <div className="bg-[#211A16] text-[#F7F5F0] rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="w-8 h-8 rounded-lg bg-[#352B25] flex items-center justify-center">
+              <Gauge className="w-4 h-4 text-[#A64B2A]" strokeWidth={1.5} />
+            </div>
+            <span className="text-xs font-mono text-[#B8AFA6]">Composite</span>
+          </div>
           <div>
-            <ScoreDisplay
-              score={readinessMetrics.compositeScore}
-              label="Readiness index"
-              unit="/100"
-              subUnit="Composite"
-            />
-          </div>
-
-          <div className="space-y-3 pt-4 border-t border-[#E2DDD3]/60 mt-4">
-            <ProgressBar
-              label="Behavioral"
-              value={readinessMetrics.behavioral}
-              showValue={true}
-            />
-            <ProgressBar
-              label="Technical"
-              value={readinessMetrics.technical}
-              showValue={true}
-            />
-            <ProgressBar
-              label="Presence"
-              value={readinessMetrics.presence}
-              showValue={true}
-            />
-            <ProgressBar
-              label="Impact"
-              value={readinessMetrics.impact}
-              showValue={true}
-            />
+            <p className="text-xs text-[#B8AFA6]">Readiness index</p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-mono font-medium tabular-nums">
+                {readinessMetrics.compositeScore ?? "--"}
+              </span>
+              <span className="text-xs font-mono text-[#B8AFA6]">/100</span>
+            </div>
+            <p className="text-xs text-[#B8AFA6] mt-2">
+              {readinessMetrics.completedSessionsCount > 0
+                ? `Across ${readinessMetrics.completedSessionsCount} completed round${
+                    readinessMetrics.completedSessionsCount === 1 ? "" : "s"
+                  }`
+                : "From JD skill-gap baseline"}
+            </p>
           </div>
         </div>
 
-        {/* Right Column: AI Insights + Primary CTA */}
-        <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-          <AiInsightBlock
-            title="Diagnosis"
-            context={aiInsights.insight1.context}
-          >
-            {aiInsights.insight1.text}
-          </AiInsightBlock>
-
-          <AiInsightBlock title="Role focus">
-            {aiInsights.insight2.text}
-          </AiInsightBlock>
-
-          {/* Primary Action Button */}
-          <div className="pt-1">
-            <Link href="/interview/setup" className="block w-full">
-              <Button
-                variant="primary"
-                size="full"
-                rightIcon={ArrowRight}
-              >
-                Begin session
-              </Button>
-            </Link>
+        {/* KPI 2: Technical Depth */}
+        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
+              <Code2 className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
+            </div>
+            <span className="text-xs font-mono text-[#766E65]">Domain</span>
+          </div>
+          <div>
+            <p className="text-xs text-[#5C544C]">Technical depth</p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
+                {readinessMetrics.technical || "--"}
+              </span>
+              <span className="text-xs font-mono text-[#766E65]">/100</span>
+            </div>
+            <p className="text-xs text-[#2A6A4E] mt-2">
+              Architecture &amp; trade-offs
+            </p>
           </div>
         </div>
-      </div>
 
-      {/* Skill Gaps Section */}
-      <div className="space-y-3 pt-1">
-        <div className="flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base font-medium text-[#211A16] tracking-tight">
-              Skill gaps
-            </h2>
-            <span className="text-xs font-mono tabular-nums text-[#766E65]">
-              {skillGaps.length} domains · {readinessMetrics.compositeScore ?? "--"}/100
-            </span>
+        {/* KPI 3: Behavioral & Impact */}
+        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
+              <MessageSquare className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
+            </div>
+            <span className="text-xs font-mono text-[#766E65]">Delivery</span>
           </div>
-
-          <Link
-            href="/onboarding"
-            className="text-xs font-mono text-[#766E65] hover:text-[#211A16] transition-colors flex items-center gap-1"
-          >
-            <span>View all</span>
-            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-          </Link>
+          <div>
+            <p className="text-xs text-[#5C544C]">Behavioral framing</p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
+                {readinessMetrics.behavioral || "--"}
+              </span>
+              <span className="text-xs font-mono text-[#766E65]">/100</span>
+            </div>
+            <p className="text-xs text-[#5C544C] mt-2">
+              STAR structure &amp; clarity
+            </p>
+          </div>
         </div>
 
-        {/* Competency Rows Surface */}
-        <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl px-5 sm:px-6 divide-y divide-[#E2DDD3]/60">
-          {skillGaps.map((item) => (
-            <CompetencyRow
-              key={item.index}
-              index={item.index}
-              name={item.name}
-              description={item.description}
-              score={item.score}
-              trend={item.trend}
-              trendDirection={item.trendDirection}
-            />
-          ))}
+        {/* KPI 4: Completed Rounds */}
+        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4 text-[#2A6A4E]" strokeWidth={1.5} />
+            </div>
+            <span className="text-xs font-mono text-[#766E65]">Volume</span>
+          </div>
+          <div>
+            <p className="text-xs text-[#5C544C]">Completed rounds</p>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
+                {readinessMetrics.completedSessionsCount}
+              </span>
+              <span className="text-xs font-mono text-[#766E65]">
+                / {sessions.length} total
+              </span>
+            </div>
+            <p className="text-xs text-[#5C544C] mt-2">
+              {readinessMetrics.latestScore != null
+                ? `Latest score: ${readinessMetrics.latestScore}/100`
+                : "No scored rounds yet"}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Session History & Replay Section */}
-      <div id="history" className="space-y-3 pt-1">
-        <div className="flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base font-medium text-[#211A16] tracking-tight">
-              Session history &amp; replay
-            </h2>
-            <span className="text-xs font-mono tabular-nums text-[#766E65]">
-              {sessions.length} recorded
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
+      {/* Row 2: Middle Analytics Split (2/3 Trajectory Chart + 1/3 Competency Donut) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left 8 Cols: Readiness Trajectory */}
+        <div className="lg:col-span-8 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-medium text-[#211A16]">
+                Readiness trajectory
+              </h2>
+              <p className="text-xs text-[#5C544C]">
+                Composite score progression across completed interview rounds
+              </p>
+            </div>
             <Link
               href="/history"
-              className="text-xs font-mono text-[#766E65] hover:text-[#211A16] transition-colors flex items-center gap-1"
+              className="text-xs font-mono text-[#766E65] hover:text-[#211A16] flex items-center gap-1 transition-colors shrink-0"
             >
-              <span>Progress &amp; history</span>
+              <span>Full progress</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
             </Link>
-            <span className="text-[#D8D2C5] hidden sm:inline">·</span>
+          </div>
+
+          {chartData.length > 1 ? (
+            <div className="w-full bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-3 sm:p-4">
+              <LineChart
+                data={chartData}
+                margin={CHART_MARGIN}
+                aspectRatio="2.6 / 1"
+              >
+                <Grid
+                  horizontal
+                  vertical={false}
+                  stroke="#E2DDD3"
+                  strokeDasharray="4,4"
+                />
+                <Line
+                  dataKey="value"
+                  stroke="#211A16"
+                  strokeWidth={2.5}
+                  curve={curveLinear}
+                  showMarkers
+                  markers={{
+                    fill: "#FAF9F5",
+                    stroke: "#A64B2A",
+                  }}
+                />
+                <XAxis />
+                <ChartTooltip
+                  showDatePill
+                  showCrosshair
+                  showDots
+                  rows={(point) => [
+                    {
+                      color: "#A64B2A",
+                      label: "Round",
+                      value: `Round ${point.round}`,
+                    },
+                    {
+                      color: "#211A16",
+                      label: "Readiness",
+                      value: `${point.value}/100`,
+                    },
+                  ]}
+                />
+              </LineChart>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-[200px] bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3">
+              <p className="text-sm font-medium text-[#211A16]">
+                {chartData.length === 1
+                  ? `1 round completed (${chartData[0].value}/100)`
+                  : "No completed rounds charted yet"}
+              </p>
+              <p className="text-xs text-[#5C544C] max-w-md">
+                Complete at least 2 scored interview rounds to plot your longitudinal readiness trend.
+              </p>
+              <Link href="/interview/setup">
+                <Button variant="primary" size="sm" rightIcon={ArrowRight}>
+                  Run practice round
+                </Button>
+              </Link>
+            </div>
+          )}
+
+          <AiInsightBlock title="Diagnosis" context={aiInsight.context}>
+            {aiInsight.text}
+          </AiInsightBlock>
+        </div>
+
+        {/* Right 4 Cols: Competency Breakdown Donut */}
+        <div className="lg:col-span-4 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <h2 className="text-base font-medium text-[#211A16]">
+              Domain breakdown
+            </h2>
+            <p className="text-xs text-[#5C544C]">
+              Weighted score balance across 4 pillars
+            </p>
+          </div>
+
+          <CompetencyDonut
+            compositeScore={readinessMetrics.compositeScore}
+            items={donutItems}
+          />
+
+          <div className="pt-3 border-t border-[#E2DDD3] flex items-center justify-between text-xs text-[#5C544C]">
+            <span>Target difficulty</span>
+            <Badge variant="signal" size="xs">
+              {targetRole?.difficulty || "MEDIUM"}
+            </Badge>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Bottom Operational Split (Skill Gaps List + Recent Sessions Table) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left 5 Cols: Skill Gaps */}
+        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-medium text-[#211A16]">
+              Skill gaps
+            </h2>
             <Link
-              href="/interview/setup"
-              className="hidden sm:flex text-xs font-mono text-[#766E65] hover:text-[#211A16] transition-colors items-center gap-1"
+              href="/onboarding"
+              className="text-xs font-mono text-[#766E65] hover:text-[#211A16] flex items-center gap-1 transition-colors"
             >
-              <span>New practice</span>
+              <span>View all</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
             </Link>
+          </div>
+
+          <div className="divide-y divide-[#E2DDD3]/60">
+            {filteredSkillGaps.length > 0 ? (
+              filteredSkillGaps.map((item) => (
+                <CompetencyRow
+                  key={item.index}
+                  index={item.index}
+                  name={item.name}
+                  description={item.description}
+                  score={item.score}
+                  trend={item.trend}
+                  trendDirection={item.trendDirection}
+                />
+              ))
+            ) : (
+              <p className="py-6 text-xs text-[#766E65] text-center">
+                No skill gaps match &ldquo;{searchQuery}&rdquo;.
+              </p>
+            )}
           </div>
         </div>
 
-        {sessions.length === 0 ? (
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-6 text-center space-y-3">
-            <p className="text-xs text-[#5C544C]">
-              No interview sessions recorded yet. Start your first adaptive round to unlock turn replay audits.
-            </p>
-            <Link href="/interview/setup" className="inline-block">
-              <Button variant="outline" size="sm">
-                Start practice session
-              </Button>
+        {/* Right 7 Cols: Recent Sessions Table */}
+        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-base font-medium text-[#211A16]">
+                Recent sessions
+              </h2>
+              <span className="text-xs font-mono tabular-nums text-[#766E65]">
+                {filteredSessions.length} shown
+              </span>
+            </div>
+            <Link
+              href="/history"
+              className="text-xs font-mono text-[#766E65] hover:text-[#211A16] flex items-center gap-1 transition-colors"
+            >
+              <span>View all</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
             </Link>
           </div>
-        ) : (
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl divide-y divide-[#E2DDD3]/60">
-            {sessions.map((s, idx) => {
-              const isCompleted = s.status === "COMPLETED";
-              const score = s.overallScore != null ? Math.round(s.overallScore) : null;
-              const dateStr = s.endedAt || s.createdAt;
-              const formattedDate = dateStr
-                ? new Date(dateStr).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "2-digit",
-                    year: "numeric",
-                  })
-                : "Recent";
 
-              return (
-                <div
-                  key={s.id || idx}
-                  className="p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FFFFFF]/70 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-lg bg-[#ECE7DD] text-[#211A16] font-mono text-xs font-semibold flex items-center justify-center shrink-0">
-                      {(idx + 1).toString().padStart(2, "0")}
-                    </span>
+          {filteredSessions.length === 0 ? (
+            <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-6 text-center space-y-3">
+              <p className="text-xs text-[#5C544C]">
+                {normalizedQuery
+                  ? `No sessions match "${searchQuery}".`
+                  : "No interview sessions recorded yet. Start your first adaptive round to unlock turn replay."}
+              </p>
+              {!normalizedQuery && (
+                <Link href="/interview/setup" className="inline-block">
+                  <Button variant="primary" size="sm">
+                    Start practice session
+                  </Button>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#E2DDD3] text-xs font-mono text-[#766E65]">
+                    <th className="py-2.5 pr-3 font-medium">Session</th>
+                    <th className="py-2.5 px-3 font-medium">Date</th>
+                    <th className="py-2.5 px-3 font-medium">Score</th>
+                    <th className="py-2.5 px-3 font-medium">Status</th>
+                    <th className="py-2.5 pl-3 text-right font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2DDD3]/60 text-xs">
+                  {filteredSessions.slice(0, 6).map((s, idx) => {
+                    const isCompleted = s.status === "COMPLETED";
+                    const score =
+                      s.overallScore != null ? Math.round(s.overallScore) : null;
+                    const dateStr = s.endedAt || s.createdAt;
+                    const formattedDate = dateStr
+                      ? new Date(dateStr).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "2-digit",
+                        })
+                      : "Recent";
 
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-sm font-semibold text-[#211A16]">
-                          {s.interviewType || "Technical"} Simulation
-                        </span>
-                        <Badge
-                          variant={isCompleted ? "espresso" : "neutral"}
-                          size="xs"
-                        >
-                          {s.status}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-2 text-[10.5px] font-mono text-[#968E85]">
-                        <span>{formattedDate}</span>
-                        <span>•</span>
-                        <span>{s.difficulty || "MEDIUM"} Difficulty</span>
-                        <span>•</span>
-                        <span>{s.questionCount || 5} Questions</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
-                    {score != null ? (
-                      <div className="text-right">
-                        <span className="text-xs font-mono font-medium tabular-nums text-[#211A16]">
-                          {score}/100
-                        </span>
-                        <span className="block text-[11px] font-mono text-[#766E65]">
-                          Readiness
-                        </span>
-                      </div>
-                    ) : null}
-
-                    <Link href={`/interview/${s.id}`}>
-                      <Button
-                        variant={isCompleted ? "primary" : "secondary"}
-                        size="sm"
-                        rightIcon={ArrowRight}
+                    return (
+                      <tr
+                        key={s.id || idx}
+                        className="hover:bg-[#FAF9F5] transition-colors"
                       >
-                        {isCompleted ? "Inspect replay" : "Resume"}
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                        <td className="py-3 pr-3">
+                          <p className="font-medium text-[#211A16]">
+                            {s.interviewType || "Mixed"} round
+                          </p>
+                          <p className="text-[11px] font-mono text-[#766E65]">
+                            {s.difficulty || "MEDIUM"} · {s.questionCount || 5} Qs
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#5C544C] whitespace-nowrap">
+                          {formattedDate}
+                        </td>
+                        <td className="py-3 px-3 font-mono tabular-nums font-medium text-[#211A16]">
+                          {score != null ? `${score}/100` : "—"}
+                        </td>
+                        <td className="py-3 px-3">
+                          <Badge
+                            variant={isCompleted ? "success" : "neutral"}
+                            size="xs"
+                          >
+                            {isCompleted ? "Completed" : "In progress"}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pl-3 text-right whitespace-nowrap">
+                          <Link
+                            href={`/interview/${s.id}`}
+                            className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[#211A16] hover:text-[#A64B2A] transition-colors"
+                          >
+                            <span>{isCompleted ? "Replay" : "Resume"}</span>
+                            <ArrowRight className="w-3 h-3" strokeWidth={1.5} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Secondary Deep Intelligence & Specs Section */}
-      <div className="pt-5 border-t border-[#E2DDD3]">
+      {/* Collapsible Candidate Intelligence & Blueprint */}
+      <div className="pt-4 border-t border-[#E2DDD3]">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -508,41 +795,40 @@ export default function DashboardPage() {
         </div>
 
         {isDeepSectionOpen && (
-          <div className="mt-4 space-y-6">
-            {/* Sub Tabs */}
-            <div className="flex items-center gap-1.5 bg-[#FAF9F5] border border-[#E2DDD3] p-1 rounded-lg overflow-x-auto no-scrollbar w-fit">
+          <div className="mt-4 space-y-5">
+            <div className="flex items-center gap-1.5 bg-[#FFFFFF] border border-[#E2DDD3] p-1 rounded-lg overflow-x-auto no-scrollbar w-fit">
               <button
                 type="button"
                 onClick={() => setActiveDeepTab("plan")}
                 className={`text-xs px-3.5 py-1.5 rounded-md transition-colors shrink-0 ${
                   activeDeepTab === "plan"
-                    ? "bg-[#211A16] text-[#F7F5F0] font-semibold"
-                    : "text-[#6B635B] hover:text-[#211A16] hover:bg-[#EFECE4]"
+                    ? "bg-[#211A16] text-[#F7F5F0] font-medium"
+                    : "text-[#5C544C] hover:text-[#211A16] hover:bg-[#EFECE4]"
                 }`}
               >
-                RAG Interview Blueprint
+                Interview blueprint
               </button>
               <button
                 type="button"
                 onClick={() => setActiveDeepTab("radar")}
                 className={`text-xs px-3.5 py-1.5 rounded-md transition-colors shrink-0 ${
                   activeDeepTab === "radar"
-                    ? "bg-[#211A16] text-[#F7F5F0] font-semibold"
-                    : "text-[#6B635B] hover:text-[#211A16] hover:bg-[#EFECE4]"
+                    ? "bg-[#211A16] text-[#F7F5F0] font-medium"
+                    : "text-[#5C544C] hover:text-[#211A16] hover:bg-[#EFECE4]"
                 }`}
               >
-                Job Specification Radar
+                Job specification radar
               </button>
               <button
                 type="button"
                 onClick={() => setActiveDeepTab("resume")}
                 className={`text-xs px-3.5 py-1.5 rounded-md transition-colors shrink-0 ${
                   activeDeepTab === "resume"
-                    ? "bg-[#211A16] text-[#F7F5F0] font-semibold"
-                    : "text-[#6B635B] hover:text-[#211A16] hover:bg-[#EFECE4]"
+                    ? "bg-[#211A16] text-[#F7F5F0] font-medium"
+                    : "text-[#5C544C] hover:text-[#211A16] hover:bg-[#EFECE4]"
                 }`}
               >
-                Parsed Resume Graph
+                Parsed resume graph
               </button>
             </div>
 
@@ -553,7 +839,6 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* Tab 1: RAG Interview Plan */}
             {activeDeepTab === "plan" && (
               <div>
                 {interviewPlan ? (
@@ -563,7 +848,7 @@ export default function DashboardPage() {
                     isGenerating={isGeneratingPlan}
                   />
                 ) : (
-                  <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-8 text-center space-y-4">
+                  <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-8 text-center space-y-4">
                     <div className="w-10 h-10 rounded-lg bg-[#EFECE4] text-[#211A16] flex items-center justify-center mx-auto">
                       <FileText className="w-5 h-5 text-[#5C544C]" strokeWidth={1.5} />
                     </div>
@@ -572,7 +857,7 @@ export default function DashboardPage() {
                         Synthesize interview blueprint
                       </h3>
                       <p className="text-xs text-[#5C544C] leading-relaxed">
-                        Generate a 5–8 question rubric synthesized from your candidate background, target role, and identified skill gaps.
+                        Generate a 6-question rubric synthesized from your candidate background, target role, and identified skill gaps.
                       </p>
                     </div>
                     <Button
@@ -587,7 +872,6 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* Tab 2: Job Specification Radar */}
             {activeDeepTab === "radar" && targetRole?.jdAnalysis && (
               <JdAnalysisViewer
                 data={targetRole.jdAnalysis}
@@ -596,7 +880,6 @@ export default function DashboardPage() {
               />
             )}
 
-            {/* Tab 3: Resume Graph */}
             {activeDeepTab === "resume" && profile?.resumeAnalysis && (
               <ResumeAnalysisViewer
                 data={profile.resumeAnalysis}

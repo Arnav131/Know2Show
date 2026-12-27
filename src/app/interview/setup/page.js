@@ -28,7 +28,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { useMediaPermissions } from "@/hooks/useMediaPermissions";
-import { PageContainer } from "@/components/layout/PageContainer";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { AdaptiveSlider } from "@/components/ui/AdaptiveSlider";
@@ -74,6 +74,7 @@ const DIFFICULTIES = [
 export default function InterviewSetupPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { setTargetRoleSummary } = useWorkspace();
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +129,7 @@ export default function InterviewSetupPage() {
         .then((data) => {
           if (data.success && data.profile) {
             setProfile(data.profile);
+            setTargetRoleSummary(data.profile.targetRole || null);
             if (data.profile.targetRole?.difficulty) {
               setDifficulty(data.profile.targetRole.difficulty);
             }
@@ -141,7 +143,7 @@ export default function InterviewSetupPage() {
         })
         .finally(() => setLoading(false));
     }
-  }, [status, router]);
+  }, [status, router, setTargetRoleSummary]);
 
   const handleLaunchSession = async () => {
     try {

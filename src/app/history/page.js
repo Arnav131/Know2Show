@@ -4,13 +4,14 @@ import React, { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
-import { PageContainer } from "@/components/layout";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import { Button } from "@/components/ui/Button";
 import InterviewHistoryProgress from "@/components/history/InterviewHistoryProgress";
 
 export default function HistoryPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { setTargetRoleSummary } = useWorkspace();
 
   const [profile, setProfile] = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -33,6 +34,7 @@ export default function HistoryPage() {
         .then(([profileData, sessionData]) => {
           if (profileData.success && profileData.profile) {
             setProfile(profileData.profile);
+            setTargetRoleSummary(profileData.profile.targetRole || null);
           } else {
             router.push("/onboarding");
             return;
@@ -48,11 +50,11 @@ export default function HistoryPage() {
         })
         .finally(() => setLoading(false));
     }
-  }, [status, router]);
+  }, [status, router, setTargetRoleSummary]);
 
   if (status === "loading" || loading) {
     return (
-      <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center">
+      <div className="py-24 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-6 h-6 animate-spin text-[#211A16]" strokeWidth={1.5} />
           <span className="text-xs font-mono text-[#766E65]">
@@ -87,8 +89,8 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#211A16] selection:bg-[#211A16] selection:text-[#F7F5F0] pb-20">
-      <PageContainer size="wide" className="pt-6 sm:pt-8">
+    <div className="pb-16">
+      <PageContainer size="wide">
         <InterviewHistoryProgress
           sessions={sessions}
           profile={profile}
