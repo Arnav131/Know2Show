@@ -55,56 +55,59 @@ export function AppTopbar() {
 
   const showSearch = pathname === "/dashboard" || pathname === "/history";
 
-  return (
-    <header className="sticky top-0 z-30 bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#E2DDD3] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-      {/* Left: Mobile Menu Button + Functional Search */}
-      <div className="flex items-center gap-3 flex-1 min-w-0">
-        <button
-          type="button"
-          onClick={() => setMobileSidebarOpen(true)}
-          className="lg:hidden p-2 rounded-lg text-[#211A16] hover:bg-[#EFECE4] transition-colors shrink-0"
-          aria-label="Open navigation menu"
-        >
-          <Menu className="w-5 h-5" strokeWidth={1.5} />
-        </button>
+  const PAGE_TITLES = {
+    "/dashboard": "Preparation Cockpit",
+    "/onboarding": "Candidate Profile & Role Calibration",
+    "/interview/setup": "Pre-Flight Studio Configuration",
+    "/history": "Interview History & Progress",
+  };
 
-        {showSearch ? (
-          <div className="relative w-full max-w-sm">
+  const pageTitle = PAGE_TITLES[pathname] || "Know2Show Studio";
+
+  return (
+    <header className="sticky top-0 z-30 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#EDE8DF] px-6 md:px-8 h-16 flex items-center justify-between gap-4">
+      {/* Left: Page Title + Role Pill + Optional Search */}
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <h1 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[#211A16] truncate">
+          {pageTitle}
+        </h1>
+        {targetRoleSummary?.roleTitle && (
+          <span className="hidden xl:inline-flex rounded-full bg-[#EFECE4] px-3 py-0.5 font-mono text-xs text-[#5C544C] truncate max-w-[220px]">
+            {targetRoleSummary.roleTitle}
+            {targetRoleSummary.companyType ? ` · ${targetRoleSummary.companyType}` : ""}
+          </span>
+        )}
+        {showSearch && (
+          <div className="relative hidden md:block w-56 lg:w-64 ml-2">
             <Search
-              className="w-4 h-4 text-[#766E65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3.5 h-3.5 text-[#766E65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               strokeWidth={1.5}
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search sessions, skills, or topics..."
-              className="w-full h-9 pl-9 pr-8 rounded-lg bg-[#FFFFFF] border border-[#E2DDD3] text-xs text-[#211A16] placeholder-[#766E65] focus:outline-none focus:border-[#211A16] transition-colors"
+              placeholder="Filter sessions..."
+              className="w-full h-8 pl-8 pr-7 rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] text-xs text-[#211A16] placeholder-[#766E65] focus:outline-none focus:border-[#211A16] transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#766E65] hover:text-[#211A16]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#766E65] hover:text-[#211A16]"
                 aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={1.5} />
               </button>
             )}
           </div>
-        ) : (
-          <div className="text-xs font-mono text-[#766E65] truncate">
-            {targetRoleSummary?.roleTitle
-              ? `Target: ${targetRoleSummary.roleTitle}`
-              : "Know2Show workspace"}
-          </div>
         )}
       </div>
 
       {/* Right: Date/Context Pill + New Session CTA + Profile */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-        <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E2DDD3] text-xs font-mono text-[#5C544C]">
-          <Calendar className="w-3.5 h-3.5 text-[#766E65]" strokeWidth={1.5} />
+        <div className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F5] border border-[#EDE8DF] px-3 py-1 font-mono text-xs text-[#5C544C]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#2A6A4E]" />
           <span>{formattedDate}</span>
         </div>
 

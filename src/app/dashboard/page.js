@@ -375,36 +375,25 @@ export default function DashboardPage() {
     { label: "Presence", value: readinessMetrics.presence, color: "#D8D2C5" },
   ];
 
+  const compositeVal = readinessMetrics.compositeScore ?? 0;
+  const donutCircumference = 251.2;
+  const donutOffset =
+    donutCircumference - (Math.min(100, Math.max(0, compositeVal)) / 100) * donutCircumference;
+
+  const competencyBars = [
+    { label: "Technical depth", value: readinessMetrics.technical || 0, isFocus: (readinessMetrics.technical || 0) < 75 },
+    { label: "Behavioral framing", value: readinessMetrics.behavioral || 0, isFocus: (readinessMetrics.behavioral || 0) < 75 },
+    { label: "Impact articulation", value: readinessMetrics.impact || 0, isFocus: (readinessMetrics.impact || 0) < 75 },
+    { label: "Executive presence", value: readinessMetrics.presence || 0, isFocus: (readinessMetrics.presence || 0) < 75 },
+  ];
+
+  const peakScore =
+    chartData.length > 0
+      ? Math.max(...chartData.map((d) => d.value || 0))
+      : readinessMetrics.compositeScore ?? null;
+
   return (
-    <PageContainer size="wide" className="space-y-6 pb-16">
-      {/* Page Title & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-[28px] font-medium text-[#211A16] tracking-tight leading-snug">
-            {targetRole?.roleTitle || "Performance Dashboard"}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#5C544C]">
-            {focusTopicsCount} focus areas calibrated ·{" "}
-            <span className="text-[#211A16] font-medium">
-              {targetRole?.companyType || "TECH"} tier
-            </span>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Link href="/history">
-            <Button variant="secondary" size="md">
-              View history
-            </Button>
-          </Link>
-          <Link href="/interview/setup">
-            <Button variant="primary" size="md" leftIcon={Play}>
-              Start session
-            </Button>
-          </Link>
-        </div>
-      </div>
-
+    <div className="p-6 md:p-8 flex flex-col gap-6 pb-16">
       {error && (
         <div className="p-3.5 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-xl flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
@@ -412,218 +401,270 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Row 1: 4-Card KPI Row (Quantro-inspired, Espresso Hero + 3 White Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1: Espresso Hero Card */}
-        <div className="bg-[#211A16] text-[#F7F5F0] rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="w-8 h-8 rounded-lg bg-[#352B25] flex items-center justify-center">
-              <Gauge className="w-4 h-4 text-[#A64B2A]" strokeWidth={1.5} />
-            </div>
-            <span className="text-xs font-mono text-[#B8AFA6]">Composite</span>
-          </div>
-          <div>
-            <p className="text-xs text-[#B8AFA6]">Readiness index</p>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-3xl font-mono font-medium tabular-nums">
-                {readinessMetrics.compositeScore ?? "--"}
-              </span>
-              <span className="text-xs font-mono text-[#B8AFA6]">/100</span>
-            </div>
-            <p className="text-xs text-[#B8AFA6] mt-2">
-              {readinessMetrics.completedSessionsCount > 0
-                ? `Across ${readinessMetrics.completedSessionsCount} completed round${
-                    readinessMetrics.completedSessionsCount === 1 ? "" : "s"
-                  }`
-                : "From JD skill-gap baseline"}
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 2: Technical Depth */}
-        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
-              <Code2 className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
-            </div>
-            <span className="text-xs font-mono text-[#766E65]">Domain</span>
-          </div>
-          <div>
-            <p className="text-xs text-[#5C544C]">Technical depth</p>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
-                {readinessMetrics.technical || "--"}
-              </span>
-              <span className="text-xs font-mono text-[#766E65]">/100</span>
-            </div>
-            <p className="text-xs text-[#2A6A4E] mt-2">
-              Architecture &amp; trade-offs
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 3: Behavioral & Impact */}
-        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
-              <MessageSquare className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
-            </div>
-            <span className="text-xs font-mono text-[#766E65]">Delivery</span>
-          </div>
-          <div>
-            <p className="text-xs text-[#5C544C]">Behavioral framing</p>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
-                {readinessMetrics.behavioral || "--"}
-              </span>
-              <span className="text-xs font-mono text-[#766E65]">/100</span>
-            </div>
-            <p className="text-xs text-[#5C544C] mt-2">
-              STAR structure &amp; clarity
-            </p>
-          </div>
-        </div>
-
-        {/* KPI 4: Completed Rounds */}
-        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="w-8 h-8 rounded-lg bg-[#EFECE4] flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4 text-[#2A6A4E]" strokeWidth={1.5} />
-            </div>
-            <span className="text-xs font-mono text-[#766E65]">Volume</span>
-          </div>
-          <div>
-            <p className="text-xs text-[#5C544C]">Completed rounds</p>
-            <div className="flex items-baseline gap-1.5 mt-1">
-              <span className="text-3xl font-mono font-medium tabular-nums text-[#211A16]">
-                {readinessMetrics.completedSessionsCount}
-              </span>
-              <span className="text-xs font-mono text-[#766E65]">
-                / {sessions.length} total
-              </span>
-            </div>
-            <p className="text-xs text-[#5C544C] mt-2">
-              {readinessMetrics.latestScore != null
-                ? `Latest score: ${readinessMetrics.latestScore}/100`
-                : "No scored rounds yet"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2: Middle Analytics Split (2/3 Trajectory Chart + 1/3 Competency Donut) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left 8 Cols: Readiness Trajectory */}
-        <div className="lg:col-span-8 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-medium text-[#211A16]">
-                Readiness trajectory
-              </h2>
-              <p className="text-xs text-[#5C544C]">
-                Composite score progression across completed interview rounds
-              </p>
-            </div>
-            <Link
-              href="/history"
-              className="text-xs font-mono text-[#766E65] hover:text-[#211A16] flex items-center gap-1 transition-colors shrink-0"
-            >
-              <span>Full progress</span>
-              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </Link>
-          </div>
-
-          {chartData.length > 1 ? (
-            <div className="w-full bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-3 sm:p-4">
-              <LineChart
-                data={chartData}
-                margin={CHART_MARGIN}
-                aspectRatio="2.6 / 1"
+      {/* Section 1: Asymmetric Top Bento Grid (7-col Readiness Overview + 5-col Recommended Next) */}
+      <section
+        aria-label="Readiness overview and next session"
+        className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch"
+      >
+        {/* Left 7 Cols: Readiness Overview (Composite Score Donut + Competency Breakdown) */}
+        <div className="xl:col-span-7 rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 flex flex-col justify-between gap-6 transition-all duration-200 hover:border-[#211A16]/25">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-6 border-b border-[#EDE8DF] pb-5">
+            {/* Composite Score Donut Chart */}
+            <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+              <svg
+                viewBox="0 0 100 100"
+                className="w-full h-full -rotate-90"
+                aria-label={`Composite readiness score ${readinessMetrics.compositeScore ?? 0} out of 100`}
               >
-                <Grid
-                  horizontal
-                  vertical={false}
-                  stroke="#E2DDD3"
-                  strokeDasharray="4,4"
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke="#EFECE4"
+                  strokeWidth="10"
                 />
-                <Line
-                  dataKey="value"
-                  stroke="#211A16"
-                  strokeWidth={2.5}
-                  curve={curveLinear}
-                  showMarkers
-                  markers={{
-                    fill: "#FAF9F5",
-                    stroke: "#A64B2A",
-                  }}
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke="#A64B2A"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={donutCircumference}
+                  strokeDashoffset={donutOffset}
                 />
-                <XAxis />
-                <ChartTooltip
-                  showDatePill
-                  showCrosshair
-                  showDots
-                  rows={(point) => [
-                    {
-                      color: "#A64B2A",
-                      label: "Round",
-                      value: `Round ${point.round}`,
-                    },
-                    {
-                      color: "#211A16",
-                      label: "Readiness",
-                      value: `${point.value}/100`,
-                    },
-                  ]}
-                />
-              </LineChart>
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-studio-display text-[34px] font-semibold text-[#211A16] tabular-nums leading-none">
+                  {readinessMetrics.compositeScore ?? "--"}
+                </span>
+                <span className="font-mono text-[11px] text-[#5C544C]">
+                  / 100
+                </span>
+              </div>
             </div>
-          ) : (
-            <div className="flex-1 min-h-[200px] bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3">
-              <p className="text-sm font-medium text-[#211A16]">
-                {chartData.length === 1
-                  ? `1 round completed (${chartData[0].value}/100)`
-                  : "No completed rounds charted yet"}
+
+            <div className="flex flex-col gap-1.5">
+              <span className="font-mono text-xs text-[#A64B2A] uppercase">
+                Composite Readiness
+              </span>
+              <h2 className="font-studio-display text-[24px] font-semibold leading-snug text-[#211A16] text-balance">
+                {targetRole?.roleTitle || "Calibrated Interview Readiness"}
+              </h2>
+              <p className="text-[13px] text-[#5C544C] text-pretty">
+                {readinessMetrics.completedSessionsCount > 0
+                  ? `Across ${readinessMetrics.completedSessionsCount} completed round${
+                      readinessMetrics.completedSessionsCount === 1 ? "" : "s"
+                    } · ${targetRole?.companyType || "TECH"} tier (${focusTopicsCount} focus areas).`
+                  : "Calibrated from your JD skill-gap baseline. Complete a live round to update scores."}
               </p>
-              <p className="text-xs text-[#5C544C] max-w-md">
-                Complete at least 2 scored interview rounds to plot your longitudinal readiness trend.
-              </p>
-              <Link href="/interview/setup">
-                <Button variant="primary" size="sm" rightIcon={ArrowRight}>
-                  Run practice round
-                </Button>
+            </div>
+          </div>
+
+          {/* Competency Breakdown Rows */}
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-medium text-[#211A16]">
+                Competency Breakdown
+              </span>
+              <span className="font-mono text-xs text-[#5C544C]">
+                Target bar: 75%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5">
+              {competencyBars.map((bar) => (
+                <div key={bar.label} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[#211A16]">{bar.label}</span>
+                    <span
+                      className={`font-mono text-xs tabular-nums ${
+                        bar.isFocus && bar.value > 0
+                          ? "text-[#A64B2A]"
+                          : "text-[#211A16]"
+                      }`}
+                    >
+                      {bar.value > 0
+                        ? `${bar.value}%${bar.isFocus ? " · Focus" : ""}`
+                        : "--"}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[#EFECE4] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        bar.isFocus ? "bg-[#A64B2A]" : "bg-[#211A16]"
+                      }`}
+                      style={{ width: `${Math.min(100, Math.max(0, bar.value))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right 5 Cols: Elevated "Recommended Next" Interview Plan Card */}
+        <div className="xl:col-span-5 rounded-xl bg-[#211A16] text-[#F7F5F0] p-6 flex flex-col justify-between gap-6 transition-all duration-200 hover:shadow-sm">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-[#A64B2A] text-[#FFFFFF] px-2.5 py-0.5 font-mono text-[11px] uppercase">
+                Recommended Next
+              </span>
+              <span className="font-mono text-xs text-[#EFECE4]">
+                30 min · {targetRole?.difficulty || "MEDIUM"}
+              </span>
+            </div>
+            <h2 className="font-studio-display text-[24px] font-semibold leading-snug text-[#F7F5F0] text-balance">
+              {targetRole?.focusTopics?.[0]
+                ? `${targetRole.focusTopics[0]} & Adaptive Probing`
+                : `${targetRole?.roleTitle || "Technical"} Deep-Dive`}
+            </h2>
+            <p className="text-[13px] leading-relaxed text-[#EFECE4]/90 text-pretty">
+              Calibrated for {targetRole?.companyType || "FAANG"} expectations
+              with live follow-up probing and turn-by-turn rubric replay.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-white/10 pt-5">
+            <div className="flex items-center justify-between font-mono text-xs text-[#EFECE4]/80">
+              <span>{targetRole?.companyType || "TECH"} BAR · LIVE VOICE</span>
+              <span>{readinessMetrics.completedSessionsCount} LOGGED</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/interview/setup"
+                className="flex-1 rounded-lg bg-[#A64B2A] text-[#FFFFFF] px-5 py-2.5 text-[14px] font-medium hover:bg-[#8C3D21] transition-colors inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A64B2A]"
+              >
+                <Play className="w-4 h-4 fill-current" strokeWidth={1.5} />
+                <span>Start Interview</span>
+              </Link>
+              <Link
+                href="/onboarding"
+                className="rounded-lg bg-[#352B25] border border-white/10 text-[#F7F5F0] px-4 py-2.5 text-[13px] font-medium hover:bg-[#211A16] transition-colors"
+              >
+                Adjust Plan
               </Link>
             </div>
-          )}
-
-          <AiInsightBlock title="Diagnosis" context={aiInsight.context}>
-            {aiInsight.text}
-          </AiInsightBlock>
+          </div>
         </div>
+      </section>
 
-        {/* Right 4 Cols: Competency Breakdown Donut */}
-        <div className="lg:col-span-4 bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
-          <div>
-            <h2 className="text-base font-medium text-[#211A16]">
-              Domain breakdown
+      {/* Section 2: Performance Trend Line Chart */}
+      <section
+        aria-label="Performance trend"
+        className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 flex flex-col gap-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-[16px] font-semibold text-[#211A16]">
+              Performance Trend
             </h2>
-            <p className="text-xs text-[#5C544C]">
-              Weighted score balance across 4 pillars
-            </p>
+            <span className="text-[13px] text-[#5C544C]">
+              Session-by-session composite score trajectory
+            </span>
           </div>
+          <Link
+            href="/history"
+            className="rounded-lg bg-[#FFFFFF] border border-[#E2DDD3] px-3 py-1.5 font-mono text-xs text-[#211A16] hover:bg-[#EFECE4] transition-colors inline-flex items-center gap-1.5"
+          >
+            <span>Full history</span>
+            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </Link>
+        </div>
 
-          <CompetencyDonut
-            compositeScore={readinessMetrics.compositeScore}
-            items={donutItems}
-          />
+        {chartData.length > 1 ? (
+          <div className="w-full bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-3 sm:p-4">
+            <LineChart
+              data={chartData}
+              margin={CHART_MARGIN}
+              aspectRatio="2.8 / 1"
+            >
+              <Grid
+                horizontal
+                vertical={false}
+                stroke="#E2DDD3"
+                strokeDasharray="4,4"
+              />
+              <Line
+                dataKey="value"
+                stroke="#211A16"
+                strokeWidth={2.5}
+                curve={curveLinear}
+                fadeEdges={false}
+                showMarkers
+                markers={{
+                  fill: "#FFFFFF",
+                  stroke: "#A64B2A",
+                }}
+              />
+              <XAxis />
+              <ChartTooltip
+                showDatePill
+                showCrosshair
+                showDots
+                rows={(point) => [
+                  {
+                    color: "#A64B2A",
+                    label: "Round",
+                    value: `Round ${point.round}`,
+                  },
+                  {
+                    color: "#211A16",
+                    label: "Readiness",
+                    value: `${point.value}/100`,
+                  },
+                ]}
+              />
+            </LineChart>
+          </div>
+        ) : (
+          <div className="min-h-[180px] bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3">
+            <p className="text-sm font-medium text-[#211A16]">
+              {chartData.length === 1
+                ? `1 round completed (${chartData[0].value}/100)`
+                : "No completed rounds charted yet"}
+            </p>
+            <p className="text-xs text-[#5C544C] max-w-md">
+              Complete at least 2 scored interview rounds to plot your longitudinal readiness trend.
+            </p>
+            <Link href="/interview/setup">
+              <Button variant="primary" size="sm" rightIcon={ArrowRight}>
+                Run practice round
+              </Button>
+            </Link>
+          </div>
+        )}
 
-          <div className="pt-3 border-t border-[#E2DDD3] flex items-center justify-between text-xs text-[#5C544C]">
-            <span>Target difficulty</span>
-            <Badge variant="signal" size="xs">
-              {targetRole?.difficulty || "MEDIUM"}
-            </Badge>
+        <div className="grid grid-cols-3 gap-4 border-t border-[#EDE8DF] pt-4 font-mono text-xs">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[#5C544C]">PEAK SCORE</span>
+            <span className="text-[#211A16] tabular-nums">
+              {peakScore != null ? `${peakScore} / 100` : "--"}
+            </span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[#5C544C]">COMPLETED</span>
+            <span className="text-[#2A6A4E] tabular-nums">
+              {readinessMetrics.completedSessionsCount} / {sessions.length} rounds
+            </span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[#5C544C]">LATEST SCORE</span>
+            <span className="text-[#211A16] tabular-nums">
+              {readinessMetrics.latestScore != null
+                ? `${readinessMetrics.latestScore} / 100`
+                : "--"}
+            </span>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* Section 3: AI Insight Diagnosis */}
+      <AiInsightBlock title="Diagnosis" context={aiInsight.context}>
+        {aiInsight.text}
+      </AiInsightBlock>
 
       {/* Row 3: Bottom Operational Split (Skill Gaps List + Recent Sessions Table) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -889,6 +930,6 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-    </PageContainer>
+    </div>
   );
 }
