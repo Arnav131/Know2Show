@@ -218,7 +218,7 @@ export async function POST(req) {
       {
         error: error.message || "Failed to analyze resume. Please try again.",
       },
-      { status: 500 }
+      { status: error?.status || 500 }
     );
   }
 }

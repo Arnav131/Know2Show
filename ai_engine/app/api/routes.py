@@ -1,14 +1,16 @@
 """Versioned /v1 REST endpoints protected by backend X-API-Key auth."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.api.auth import require_backend_api_key
 from app.api.schemas import (
+    AnalyzeDocumentRequest,
     CreateSessionRequest,
     CreateSessionResponse,
     DeleteSessionResponse,
+    GeneratePlanRequest,
     KnowledgeIngestRequest,
     KnowledgeIngestResponse,
     SessionStatusResponse,
@@ -135,3 +137,63 @@ async def delete_session(
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     return DeleteSessionResponse(session_id=session_id, deleted=True)
+
+
+@router.post("/analyze/resume")
+async def analyze_resume(
+    payload: AnalyzeDocumentRequest,
+    runtime: RuntimeDep,
+) -> dict[str, Any]:
+    """Parse candidate resume text or PDF into structured profile JSON."""
+    try:
+        return await runtime.analyze_resume(payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"AI model error during resume analysis ({type(exc).__name__}): {exc}",
+        ) from exc
+
+
+@router.post("/analyze/jd")
+async def analyze_jd(
+    payload: AnalyzeDocumentRequest,
+    runtime: RuntimeDep,
+) -> dict[str, Any]:
+    """Parse job description text or PDF into structured JD JSON."""
+    try:
+        return await runtime.analyze_jd(payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"AI model error during JD analysis ({type(exc).__name__}): {exc}",
+        ) from exc
+
+
+@router.post("/interview-plan/generate")
+async def generate_interview_plan(
+    payload: GeneratePlanRequest,
+    runtime: RuntimeDep,
+) -> dict[str, Any]:
+    """Generate a personalized interview blueprint from candidate + role context."""
+    try:
+        return await runtime.generate_interview_plan(payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"AI model error during plan generation ({type(exc).__name__}): {exc}",
+        ) from exc

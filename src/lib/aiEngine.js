@@ -6,6 +6,14 @@ const ENGINE_PUBLIC_URL = (
 ).replace(/\/$/, "");
 const ENGINE_API_KEY = process.env.AI_ENGINE_API_KEY || process.env.ENGINE_API_KEY || "";
 
+export class EngineError extends Error {
+  constructor(message, status = 502) {
+    super(message);
+    this.name = "EngineError";
+    this.status = status;
+  }
+}
+
 export function getEngineWsUrl(wsPath) {
   const wsBase = ENGINE_PUBLIC_URL.replace(/^http/i, "ws");
   return `${wsBase}${wsPath}`;
@@ -13,21 +21,33 @@ export function getEngineWsUrl(wsPath) {
 
 async function engineFetch(path, options = {}) {
   if (!ENGINE_API_KEY) {
-    throw new Error("AI_ENGINE_API_KEY is not configured");
+    throw new EngineError("AI_ENGINE_API_KEY / ENGINE_API_KEY is not configured.", 502);
   }
-  const res = await fetch(`${ENGINE_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-API-Key": ENGINE_API_KEY,
-      ...(options.headers || {}),
-    },
-    cache: "no-store",
-  });
+  let res;
+  try {
+    res = await fetch(`${ENGINE_URL}${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": ENGINE_API_KEY,
+        ...(options.headers || {}),
+      },
+      cache: "no-store",
+    });
+  } catch (err) {
+    throw new EngineError(
+      `AI Interview Engine is unavailable at ${ENGINE_URL}. Ensure uvicorn is running. (${err?.message || "Connection failed"})`,
+      502
+    );
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `AI Engine request failed (${res.status})`);
+    const status = res.status >= 400 && res.status < 500 ? res.status : 502;
+    throw new EngineError(
+      data.detail || `AI Engine request failed (${res.status})`,
+      status
+    );
   }
   return data;
 }
@@ -182,6 +202,54 @@ export function getEngineReport(sessionId) {
 export function deleteEngineSession(sessionId) {
   return engineFetch(`/v1/sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
+  });
+}
+
+export function analyzeResumeViaEngine({ fileBuffer, mimeType, rawText }) {
+  return engineFetch("/v1/analyze/resume", {
+    method: "POST",
+    body: JSON.stringify({
+      raw_text: rawText || null,
+      file_base64: fileBuffer ? fileBuffer.toString("base64") : null,
+      mime_type: mimeType || null,
+    }),
+  });
+}
+
+export function analyzeJdViaEngine({ fileBuffer, mimeType, rawText }) {
+  return engineFetch("/v1/analyze/jd", {
+    method: "POST",
+    body: JSON.stringify({
+      raw_text: rawText || null,
+      file_base64: fileBuffer ? fileBuffer.toString("base64") : null,
+      mime_type: mimeType || null,
+    }),
+  });
+}
+
+export function generateInterviewPlanViaEngine({
+  candidateProfile,
+  targetRole,
+  resumeAnalysis,
+  jdAnalysis,
+  skillGap,
+}) {
+  return engineFetch("/v1/interview-plan/generate", {
+    method: "POST",
+    body: JSON.stringify({
+      candidate_profile: candidateProfile || {},
+      target_role: targetRole || {},
+      resume_analysis: resumeAnalysis || null,
+      jd_analysis: jdAnalysis || null,
+      skill_gap: skillGap || null,
+    }),
+  });
+}
+
+export function submitEngineTurn(sessionId, text) {
+  return engineFetch(`/v1/sessions/${encodeURIComponent(sessionId)}/turns`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
   });
 }
 

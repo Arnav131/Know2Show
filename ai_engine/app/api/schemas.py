@@ -92,3 +92,21 @@ class DeleteSessionResponse(BaseModel):
 
     session_id: str
     deleted: bool
+
+
+class AnalyzeDocumentRequest(BaseModel):
+    """Payload to analyze a resume or job description from text or base64 PDF/text."""
+
+    raw_text: str | None = None
+    file_base64: str | None = None
+    mime_type: str | None = None
+
+
+class GeneratePlanRequest(BaseModel):
+    """Payload to generate a personalized interview plan from onboarding context."""
+
+    candidate_profile: dict[str, Any] = Field(default_factory=dict)
+    target_role: dict[str, Any] = Field(default_factory=dict)
+    resume_analysis: dict[str, Any] | None = None
+    jd_analysis: dict[str, Any] | None = None
+    skill_gap: dict[str, Any] | None = None

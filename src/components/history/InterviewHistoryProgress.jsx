@@ -23,7 +23,7 @@ import {
   Shield,
   Zap,
 } from "lucide-react";
-import { PageContainer } from "@/components/layout";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import { Grid } from "@/components/charts/grid";
 import { Line } from "@/components/charts/line";
 import { LineChart } from "@/components/charts/line-chart";
@@ -48,6 +48,7 @@ export default function InterviewHistoryProgress({
   const [filterType, setFilterType] = useState("ALL"); // 'ALL' | 'COMPLETED' | 'IN_PROGRESS'
   const [hoveredSession, setHoveredSession] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
+  const { searchQuery } = useWorkspace();
 
   // Target role title
   const roleTitle =
@@ -222,14 +223,19 @@ export default function InterviewHistoryProgress({
 
   // Filtered session list for display
   const displayedSessions = useMemo(() => {
+    let base = sessions;
     if (filterType === "COMPLETED") {
-      return sessions.filter((s) => s.status === "COMPLETED");
+      base = sessions.filter((s) => s.status === "COMPLETED");
+    } else if (filterType === "IN_PROGRESS") {
+      base = sessions.filter((s) => s.status !== "COMPLETED");
     }
-    if (filterType === "IN_PROGRESS") {
-      return sessions.filter((s) => s.status !== "COMPLETED");
-    }
-    return sessions;
-  }, [sessions, filterType]);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((s) => {
+      const hay = `${s.interviewType || ""} ${s.difficulty || ""} ${s.status || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [sessions, filterType, searchQuery]);
 
   // Helper duration formatter
   const formatSessionDuration = (session) => {
@@ -318,68 +324,51 @@ export default function InterviewHistoryProgress({
   };
 
   return (
-    <div className="space-y-8">
-      {/* ========================================================================= */}
-      {/* 1. EXECUTIVE SUMMARY & LONGITUDINAL KPI BAR */}
-      {/* ========================================================================= */}
-      <div className="bg-[#FFFFFF] border border-[#D8D2C5] rounded-xl p-6 sm:p-7 shadow-[0_2px_12px_-3px_rgba(33,26,22,0.04)] space-y-6">
-        {/* Title and Scope Row */}
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-[#E2DDD3]">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#ECE7DD] border border-[#D8D2C5] text-[10px] font-mono uppercase tracking-widest text-[#6B635B]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#211A16]" />
-              PERFORMANCE TRAJECTORY &amp; HISTORY
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-normal text-[#211A16] tracking-tight">
-              Interview History &amp; Progress
-            </h1>
-
-            <p className="text-xs sm:text-[13.5px] text-[#6B635B] leading-relaxed max-w-2xl">
-              Track candidate competency progression, recurring gaps, and score trajectory calibrated against your target role ({roleTitle}).
-            </p>
+    <div className="space-y-6">
+      {/* 1. Longitudinal KPI Bar */}
+      <div className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#EDE8DF] pb-4">
+          <div className="space-y-1">
+            <span className="font-mono text-xs text-[#A64B2A] uppercase">
+              Performance Trajectory &amp; History
+            </span>
+            <h2 className="font-studio-display text-[26px] font-semibold text-[#211A16]">
+              Longitudinal Readiness ({roleTitle})
+            </h2>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/interview/setup">
-              <Button
-                variant="primary"
-                size="sm"
-                rightIcon={RotateCcw}
-                className="text-[11px] font-semibold tracking-wider uppercase py-2 px-4"
-              >
-                NEW SIMULATION
-              </Button>
-            </Link>
-          </div>
+          <Link
+            href="/interview/setup"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] px-4 py-2 text-[13px] font-medium transition-colors self-start md:self-auto"
+          >
+            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>New Simulation</span>
+          </Link>
         </div>
 
-        {/* Longitudinal Key Metrics Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          {/* Card 1: Completed Sessions */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] font-medium">
-              RECORDED SESSIONS
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-4 space-y-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#766E65]">
+              Recorded Sessions
             </span>
-            <div className="text-2xl font-bold font-mono text-[#211A16]">
+            <div className="font-studio-display text-[28px] font-semibold text-[#211A16] tabular-nums leading-tight">
               {performanceMetrics.totalCompleted}
             </div>
-            <p className="text-[11px] text-[#6B635B]">
+            <p className="text-xs text-[#5C544C]">
               {sessions.length} total initiated runs
             </p>
           </div>
 
-          {/* Card 2: Recent Score */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] font-medium">
-              LATEST READINESS
+          <div className="bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-4 space-y-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#766E65]">
+              Latest Readiness
             </span>
-            <div className="text-2xl font-bold font-mono text-[#211A16]">
+            <div className="font-studio-display text-[28px] font-semibold text-[#211A16] tabular-nums leading-tight">
               {performanceMetrics.latestScore != null
                 ? `${performanceMetrics.latestScore}/100`
                 : "—"}
             </div>
-            <p className="text-[11px] text-[#6B635B]">
+            <p className="text-xs text-[#5C544C]">
               {performanceMetrics.latestScore != null
                 ? performanceMetrics.latestScore >= 80
                   ? "Strong candidate fit"
@@ -390,33 +379,31 @@ export default function InterviewHistoryProgress({
             </p>
           </div>
 
-          {/* Card 3: Average Performance */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] font-medium">
-              HISTORICAL AVERAGE
+          <div className="bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-4 space-y-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#766E65]">
+              Historical Average
             </span>
-            <div className="text-2xl font-bold font-mono text-[#211A16]">
+            <div className="font-studio-display text-[28px] font-semibold text-[#211A16] tabular-nums leading-tight">
               {performanceMetrics.averageScore != null
                 ? `${performanceMetrics.averageScore}/100`
                 : "—"}
             </div>
-            <p className="text-[11px] text-[#6B635B]">
+            <p className="text-xs text-[#5C544C]">
               {performanceMetrics.peakScore != null
-                ? `Peak performance: ${performanceMetrics.peakScore}/100`
+                ? `Peak: ${performanceMetrics.peakScore}/100`
                 : "No completed data"}
             </p>
           </div>
 
-          {/* Card 4: Trajectory Movement */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4 space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] font-medium">
-              SCORE TRAJECTORY
+          <div className="bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl p-4 space-y-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#766E65]">
+              Score Trajectory
             </span>
-            <div className="text-2xl font-bold font-mono flex items-center gap-1.5 text-[#211A16]">
+            <div className="font-studio-display text-[28px] font-semibold flex items-center gap-1.5 text-[#211A16] tabular-nums leading-tight">
               {performanceMetrics.scoreDelta != null ? (
                 <>
                   {performanceMetrics.scoreDelta > 0 ? (
-                    <span className="text-[#137333] flex items-center gap-1">
+                    <span className="text-[#2A6A4E] flex items-center gap-1">
                       <TrendingUp className="w-5 h-5" />
                       +{performanceMetrics.scoreDelta}
                     </span>
@@ -426,20 +413,20 @@ export default function InterviewHistoryProgress({
                       {performanceMetrics.scoreDelta}
                     </span>
                   ) : (
-                    <span className="text-[#6B635B] flex items-center gap-1">
+                    <span className="text-[#5C544C] flex items-center gap-1">
                       <Minus className="w-5 h-5" />
                       0 pts
                     </span>
                   )}
-                  <span className="text-xs font-mono text-[#968E85]">PTS</span>
+                  <span className="text-xs font-mono text-[#766E65]">PTS</span>
                 </>
               ) : (
-                <span className="text-sm font-mono text-[#968E85]">
+                <span className="text-sm font-mono text-[#766E65]">
                   BASELINE SET
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#6B635B]">
+            <p className="text-xs text-[#5C544C]">
               {performanceMetrics.scoreDelta != null
                 ? "Net change from baseline"
                 : "First session baseline"}
@@ -448,21 +435,25 @@ export default function InterviewHistoryProgress({
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 2. PROGRESS VISUALIZATION & SCORE PROGRESSION (OVER TIME) */}
-      {/* ========================================================================= */}
-      <div className="bg-[#FFFFFF] border border-[#D8D2C5] rounded-xl p-6 sm:p-7 shadow-[0_2px_12px_-3px_rgba(33,26,22,0.04)] space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-2 border-b border-[#E2DDD3]">
-          <div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#211A16] tracking-tight">
-              Score Trajectory Across Completed Sessions
+      {/* 2. Score Progression Over Time */}
+      <section
+        aria-labelledby="progression-heading"
+        className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-mono text-xs text-[#A64B2A] uppercase">
+              01 · Trajectory
+            </span>
+            <h2
+              id="progression-heading"
+              className="font-studio-display text-[24px] font-semibold text-[#211A16]"
+            >
+              Score progression over time
             </h2>
-            <p className="text-xs text-[#6B635B]">
-              Straight-line score progression across completed interview dates.
-            </p>
           </div>
 
-          <span className="text-[10.5px] font-mono text-[#968E85] uppercase tracking-wider">
+          <span className="font-mono text-xs text-[#766E65] uppercase tracking-wider">
             {chartData.length} Data Points
           </span>
         </div>
@@ -498,6 +489,7 @@ export default function InterviewHistoryProgress({
                     stroke="#211A16"
                     strokeWidth={3}
                     curve={curveLinear}
+                    fadeEdges={false}
                     showMarkers
                     markers={{
                       fill: "#FAF9F5",
@@ -616,7 +608,7 @@ export default function InterviewHistoryProgress({
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {/* ========================================================================= */}
       {/* 3. REPEATED GAPS & RECURRING STRENGTHS ACROSS INTERVIEWS */}

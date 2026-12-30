@@ -1,4 +1,4 @@
-import { ai, callGeminiWithRetry } from "./gemini";
+import { generateInterviewPlanViaEngine } from "./aiEngine";
 
 const RAG_PLAN_SYSTEM_INSTRUCTION = `
 You are an elite Lead Interviewer and Technical Assessment Architect for top software engineering companies (FAANG, High-Growth Startups, Enterprise Tech).
@@ -96,117 +96,20 @@ export async function generatePersonalizedInterviewPlan({
   sessionType = "MIXED",
   questionCount = null,
 }) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured.");
-  }
-
   const resolvedProfile = profile || candidateProfile;
   const effectiveSkillGap = jdAnalysis?.skillGap || skillGap || null;
 
-  // Compile RAG Context
-  const candidateSeniority =
-    resolvedProfile?.seniorityLevel || resumeAnalysis?.seniorityLevel || "MID";
-  const candidateYearsExp =
-    resolvedProfile?.experienceYears ?? resumeAnalysis?.totalYearsExp ?? 2;
-  const categorizedSkills = Array.isArray(resumeAnalysis?.skills)
-    ? resumeAnalysis.skills.flatMap((cat) => (Array.isArray(cat?.items) ? cat.items : []))
-    : [];
-  const candidateSkills = Array.from(
-    new Set([
-      ...(resolvedProfile?.skills || []),
-      ...(resumeAnalysis?.technologies || []),
-      ...categorizedSkills,
-    ])
-  ).join(", ");
-  const candidateProjects = (resumeAnalysis?.projects || [])
-    .map((p) => `${p.title}: ${p.description}`)
-    .join(" | ");
-  const candidateExperience = (resumeAnalysis?.experience || [])
-    .map((e) => `${e.role || "Engineer"} at ${e.company || "Company"}: ${e.description || ""}`)
-    .slice(0, 4)
-    .join(" | ");
-
-  const roleTitle = targetRole?.roleTitle || "Software Engineer";
-  const companyType = targetRole?.companyType || "FAANG";
-  const difficulty = targetRole?.difficulty || "MEDIUM";
-  const focusTopics = Array.from(
-    new Set([...(targetRole?.focusTopics || []), ...overrideFocusTopics])
-  ).join(", ");
-
-  const requiredTechs = jdAnalysis?.requiredTechnologies?.join(", ") || "General Engineering";
-  const missingCriticalSkills =
-    effectiveSkillGap?.missingCriticalSkills?.join(", ") || "None identified";
-  const matchedSkills = effectiveSkillGap?.matchingSkills?.join(", ") || "General Stack";
-
-  const trimmedExcluded = Array.from(
-    new Set((excludeQuestions || []).map((q) => String(q || "").trim()).filter(Boolean))
-  ).slice(0, 20);
-  const exclusionSection =
-    trimmedExcluded.length > 0
-      ? `\n--- PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT OR PARAPHRASE) ---\n${trimmedExcluded
-          .map((q, idx) => `${idx + 1}. ${q}`)
-          .join("\n")}\nYou MUST generate completely fresh questions covering different concepts, scenarios, and angles than any item above.\n`
-      : "";
-
-  const normalizedType = String(sessionType || "MIXED").toUpperCase();
-  const targetCount =
-    typeof questionCount === "number" && questionCount >= 3 ? Math.min(questionCount, 10) : 6;
-  const sessionMixGuidance =
-    normalizedType === "BEHAVIORAL" || normalizedType === "HR"
-      ? `Generate ${targetCount} BEHAVIORAL / culture-fit STAR questions tailored to the candidate's past projects and role expectations (avoid algorithm puzzles).`
-      : normalizedType === "TECHNICAL"
-        ? `Generate ${targetCount} TECHNICAL, SYSTEM_DESIGN, and GAP_PROBING questions deeply grounded in the candidate's stack (${candidateSkills || "General Engineering"}) and missing skills (${missingCriticalSkills}).`
-        : `Generate a balanced ${targetCount}-question blueprint across TECHNICAL, SYSTEM_DESIGN, GAP_PROBING, and BEHAVIORAL categories. Ensure at least 1-2 questions specifically probe the candidate's missing critical skills (${missingCriticalSkills}).`;
-
-  const userContextPrompt = `
-Generate a Personalized Mock Interview Plan for this Candidate (Session Type: ${normalizedType}):
-
---- CANDIDATE PROFILE ---
-- Headline: ${resolvedProfile?.headline || resumeAnalysis?.headline || roleTitle}
-- Seniority Level: ${candidateSeniority} (${candidateYearsExp} years experience)
-- Primary Skills & Stack: ${candidateSkills || "Full-Stack Software Engineering"}
-- Work Experience Highlights: ${candidateExperience || "Not specified"}
-- Key Highlighted Projects: ${candidateProjects || "Not specified"}
-
---- TARGET ROLE & GOAL ---
-- Target Role Title: ${roleTitle}
-- Target Company Type: ${companyType} (Calibrate question style to this culture)
-- Overall Target Difficulty: ${difficulty}
-- Primary Focus Topics: ${focusTopics || "System Design, Algorithms, Web Architecture"}
-
---- JOB SPECIFICATION & SKILL GAP CONTEXT ---
-- Required Technologies for Job: ${requiredTechs}
-- Matched Strengths: ${matchedSkills}
-- MISSING CRITICAL SKILLS (MUST PROBE IN GAP_PROBING QUESTIONS): ${missingCriticalSkills}
-${exclusionSection}
-${sessionMixGuidance}
-`;
-
-  const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-
-  const response = await callGeminiWithRetry(() =>
-    ai.models.generateContent({
-      model: modelName,
-      contents: [{ text: userContextPrompt }],
-      config: {
-        systemInstruction: RAG_PLAN_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: INTERVIEW_PLAN_JSON_SCHEMA,
-        temperature: 0.65,
-      },
-    })
-  );
-
-  const responseText = response.text;
-  if (!responseText) {
-    throw new Error("Empty response received from Gemini RAG engine.");
-  }
-
-  try {
-    const parsedPlan = JSON.parse(responseText);
-    return parsedPlan;
-  } catch (err) {
-    console.error("Failed to parse RAG Interview Plan JSON output:", responseText);
-    throw new Error("Invalid JSON structure returned by RAG engine.");
-  }
+  return generateInterviewPlanViaEngine({
+    candidateProfile: resolvedProfile || {},
+    targetRole: {
+      ...(targetRole || {}),
+      overrideFocusTopics,
+      excludeQuestions,
+      sessionType,
+      questionCount,
+    },
+    resumeAnalysis,
+    jdAnalysis,
+    skillGap: effectiveSkillGap,
+  });
 }

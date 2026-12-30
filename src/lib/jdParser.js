@@ -1,4 +1,4 @@
-import { ai, callGeminiWithRetry } from "./gemini";
+import { analyzeJdViaEngine } from "./aiEngine";
 
 const JD_ANALYSIS_SYSTEM_INSTRUCTION = `
 You are an expert technical recruiter and job specification analyst for high-tier engineering and tech roles.
@@ -81,58 +81,10 @@ const JD_JSON_SCHEMA = {
  * Analyzes job description from file buffer (PDF or Image) or raw text using Gemini Multimodal AI.
  */
 export async function analyzeJobDescription({ fileBuffer, mimeType, rawText }) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured.");
+  if (!fileBuffer && !rawText) {
+    throw new Error("Either a file (PDF/Text) or raw text must be provided.");
   }
-
-  const parts = [];
-
-  if (fileBuffer && mimeType) {
-    const base64Data = fileBuffer.toString("base64");
-    parts.push({
-      inlineData: {
-        mimeType: mimeType,
-        data: base64Data,
-      },
-    });
-    parts.push({
-      text: "Please extract all job description details, required skills, technologies, responsibilities, role expectations, and recommended focus areas according to the JSON schema.",
-    });
-  } else if (rawText) {
-    parts.push({
-      text: `Job Description Text to Analyze:\n\n${rawText}`,
-    });
-  } else {
-    throw new Error("Either a file (PDF/Image) or raw text must be provided.");
-  }
-
-  const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-
-  const response = await callGeminiWithRetry(() =>
-    ai.models.generateContent({
-      model: modelName,
-      contents: parts,
-      config: {
-        systemInstruction: JD_ANALYSIS_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: JD_JSON_SCHEMA,
-        temperature: 0.1,
-      },
-    })
-  );
-
-  const responseText = response.text;
-  if (!responseText) {
-    throw new Error("Empty response received from Gemini AI model.");
-  }
-
-  try {
-    const parsed = JSON.parse(responseText);
-    return parsed;
-  } catch (err) {
-    console.error("Failed to parse Gemini JD JSON output:", responseText);
-    throw new Error("Invalid JSON returned by AI model.");
-  }
+  return analyzeJdViaEngine({ fileBuffer, mimeType, rawText });
 }
 
 /**

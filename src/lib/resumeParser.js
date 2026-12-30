@@ -1,4 +1,4 @@
-import { ai, callGeminiWithRetry } from "./gemini";
+import { analyzeResumeViaEngine } from "./aiEngine";
 
 /**
  * Prompt instruction to guide Gemini to extract structured Skills, Projects, Experience, and Technologies.
@@ -131,57 +131,8 @@ const RESUME_JSON_SCHEMA = {
  * @returns {Promise<Object>} Parsed resume object
  */
 export async function analyzeResume({ fileBuffer, mimeType, rawText }) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured in environment variables.");
-  }
-
-  const parts = [];
-
-  if (fileBuffer && mimeType) {
-    // Multimodal document upload (PDF/Text)
-    const base64Data = fileBuffer.toString("base64");
-    parts.push({
-      inlineData: {
-        mimeType: mimeType,
-        data: base64Data,
-      },
-    });
-    parts.push({
-      text: "Please extract all candidate information, skills, technologies, work experience, projects, and education according to the required schema.",
-    });
-  } else if (rawText) {
-    parts.push({
-      text: `Resume Text to Analyze:\n\n${rawText}`,
-    });
-  } else {
+  if (!fileBuffer && !rawText) {
     throw new Error("Either a file or resume raw text must be provided.");
   }
-
-  const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-
-  const response = await callGeminiWithRetry(() =>
-    ai.models.generateContent({
-      model: modelName,
-      contents: parts,
-      config: {
-        systemInstruction: RESUME_ANALYSIS_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: RESUME_JSON_SCHEMA,
-        temperature: 0.1, // low temperature for high extraction consistency
-      },
-    })
-  );
-
-  const responseText = response.text;
-  if (!responseText) {
-    throw new Error("Empty response received from Gemini AI model.");
-  }
-
-  try {
-    const parsed = JSON.parse(responseText);
-    return parsed;
-  } catch (err) {
-    console.error("Failed to parse Gemini JSON output:", responseText);
-    throw new Error("Invalid JSON structure returned by AI model.");
-  }
+  return analyzeResumeViaEngine({ fileBuffer, mimeType, rawText });
 }

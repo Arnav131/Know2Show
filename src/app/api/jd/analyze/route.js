@@ -224,7 +224,7 @@ export async function POST(req) {
       {
         error: error.message || "Failed to analyze Job Description. Please try again.",
       },
-      { status: 500 }
+      { status: error?.status || 500 }
     );
   }
 }

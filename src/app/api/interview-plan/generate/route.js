@@ -126,7 +126,7 @@ export async function POST(req) {
       {
         error: error.message || "Failed to generate interview plan. Please try again.",
       },
-      { status: 500 }
+      { status: error?.status || 500 }
     );
   }
 }

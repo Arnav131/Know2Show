@@ -28,7 +28,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { useMediaPermissions } from "@/hooks/useMediaPermissions";
-import { PageContainer } from "@/components/layout/PageContainer";
+import { PageContainer, useWorkspace } from "@/components/layout";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { AdaptiveSlider } from "@/components/ui/AdaptiveSlider";
@@ -74,6 +74,7 @@ const DIFFICULTIES = [
 export default function InterviewSetupPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { setTargetRoleSummary } = useWorkspace();
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +129,7 @@ export default function InterviewSetupPage() {
         .then((data) => {
           if (data.success && data.profile) {
             setProfile(data.profile);
+            setTargetRoleSummary(data.profile.targetRole || null);
             if (data.profile.targetRole?.difficulty) {
               setDifficulty(data.profile.targetRole.difficulty);
             }
@@ -141,7 +143,7 @@ export default function InterviewSetupPage() {
         })
         .finally(() => setLoading(false));
     }
-  }, [status, router]);
+  }, [status, router, setTargetRoleSummary]);
 
   const handleLaunchSession = async () => {
     try {
@@ -209,132 +211,99 @@ export default function InterviewSetupPage() {
         : "Deep-dive session";
 
   return (
-    <PageContainer size="wide" className="py-6 sm:py-8 space-y-7">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#D8D2C5]">
-        <div className="space-y-1.5">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-mono text-[#6B635B] hover:text-[#211A16] transition-colors mb-1 font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-medium text-[#211A16] tracking-tight">
-              Interview Pre-Flight & Setup
-            </h1>
-          </div>
-
-          <p className="text-xs sm:text-[13.5px] text-[#6B635B]">
-            Calibrated for:{" "}
-            <span className="text-[#211A16] font-semibold">
-              {targetRole?.roleTitle || "Software Engineer"}
-            </span>{" "}
-            • <span className="font-mono text-[12px]">{targetRole?.companyType || "TECH"} Tier</span>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Badge variant="espresso" size="md">
-            Cockpit Checkpoint
-          </Badge>
-        </div>
-      </div>
-
-      {/* Supporting Pre-Flight Banner */}
-      <div className="bg-[#EFECE4] border border-[#E2DDD3] border-l-2 border-l-[#A64B2A] rounded-xl p-4 sm:p-5 space-y-2">
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-md bg-[#211A16] text-[#F7F5F0] flex items-center justify-center shrink-0">
-            <Sliders className="w-4 h-4" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h3 className="text-xs font-medium text-[#211A16]">
-              Adaptive evaluation armed
-            </h3>
-            <p className="text-xs text-[#5C544C]">
-              The interviewer tailors question difficulty, follow-ups, and grading rubrics in real time.
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <div className="p-6 md:p-8 flex flex-col gap-6 pb-16">
       {/* Launch Error Alert */}
       {launchError && (
-        <div className="p-4 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-lg flex items-center gap-2.5">
+        <div className="p-4 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-xl flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{launchError}</span>
         </div>
       )}
 
       {/* Main Grid: Left 7 Cols (Config) & Right 5 Cols (Hardware Pre-Flight) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
-        {/* Left Column: Configuration Controls */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Section 1: Select Interview Type */}
-          <div className="bg-white border border-[#D8D2C5] rounded-lg p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-[#E2DDD3]">
-              <Layers className="w-4 h-4 text-[#211A16]" />
-              <h2 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#211A16]">
-                01 • Interview Round Focus
-              </h2>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left 7 Columns: Round Type, Difficulty Selector & Adaptive Pacing */}
+        <div className="xl:col-span-7 flex flex-col gap-6">
+          {/* 1. Round Type Cards */}
+          <section className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#EDE8DF] pb-4">
+              <div className="flex flex-col gap-1">
+                <span className="font-mono text-xs text-[#A64B2A] uppercase">
+                  01 · Format
+                </span>
+                <h2 className="font-studio-display text-[24px] font-semibold text-[#211A16]">
+                  Select round type
+                </h2>
+              </div>
+              <span className="font-mono text-xs text-[#5C544C] tabular-nums">
+                {durationMinutes} min session
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {INTERVIEW_TYPES.map((type) => {
                 const Icon = type.icon;
                 const isSelected = interviewType === type.id;
                 return (
-                  <div
+                  <button
                     key={type.id}
+                    type="button"
                     onClick={() => setInterviewType(type.id)}
-                    className={`p-4 rounded-lg border cursor-pointer transition-all select-none space-y-2 ${
+                    className={`text-left rounded-xl bg-[#FFFFFF] p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-[#FAF9F5] border-[#211A16] ring-1 ring-[#211A16] shadow-xs"
-                        : "bg-white border-[#D8D2C5] hover:border-[#211A16]/50 hover:bg-[#FAF9F5]/50"
+                        ? "border-2 border-[#211A16] shadow-xs"
+                        : "border border-[#E2DDD3] hover:border-[#211A16]/40"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div
-                        className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
-                          isSelected ? "bg-[#211A16] text-[#F7F5F0]" : "bg-[#EFECE4] text-[#6B635B]"
+                    <div className="flex items-center justify-between w-full">
+                      <span
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                          isSelected
+                            ? "bg-[#211A16] text-[#F7F5F0]"
+                            : "bg-[#EFECE4] text-[#211A16]"
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                      </div>
-                      {type.badge && (
-                        <Badge variant={isSelected ? "espresso" : "neutral"} size="xs">
+                        <Icon className="w-4 h-4" strokeWidth={1.6} />
+                      </span>
+                      {isSelected ? (
+                        <span className="rounded-full bg-[#A64B2A] text-[#FFFFFF] px-2.5 py-0.5 font-mono text-[11px]">
+                          Selected
+                        </span>
+                      ) : type.badge ? (
+                        <span className="rounded-full bg-[#EFECE4] text-[#5C544C] px-2.5 py-0.5 font-mono text-[11px]">
                           {type.badge}
-                        </Badge>
-                      )}
+                        </span>
+                      ) : null}
                     </div>
 
-                    <div>
-                      <h3 className="text-xs sm:text-[13px] font-semibold text-[#211A16]">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[15px] font-semibold text-[#211A16]">
                         {type.title}
-                      </h3>
-                      <p className="text-[11.5px] text-[#6B635B] mt-0.5 leading-relaxed line-clamp-2">
+                      </span>
+                      <p className="text-[13px] text-[#5C544C] leading-relaxed line-clamp-2">
                         {type.description}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          </div>
+          </section>
 
-          {/* Section 2: Rigor & Difficulty */}
-          <div className="bg-white border border-[#D8D2C5] rounded-xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-[#E2DDD3]">
-              <Target className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
-              <h2 className="text-xs font-mono font-medium text-[#211A16]">
-                02 · Target interview rigor
+          {/* 2. Difficulty Selector & Adaptive Pacing */}
+          <section className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 flex flex-col gap-5">
+            <div className="flex flex-col gap-1 border-b border-[#EDE8DF] pb-4">
+              <span className="font-mono text-xs text-[#A64B2A] uppercase">
+                02 · Calibration
+              </span>
+              <h2 className="font-studio-display text-[24px] font-semibold text-[#211A16]">
+                Difficulty &amp; adaptive pacing
               </h2>
             </div>
 
             <AdaptiveSlider
               variant="espresso"
-              label="Difficulty level"
+              label="Baseline Difficulty"
               sublabel={activeDifficulty.desc}
               unit=""
               displayValue={activeDifficulty.label}
@@ -348,7 +317,7 @@ export default function InterviewSetupPage() {
               }}
               dotsCount={DIFFICULTIES.length}
             >
-              <div className="grid grid-cols-4 gap-2 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                 {DIFFICULTIES.map((diff) => {
                   const isSelected = difficulty === diff.id;
                   return (
@@ -356,10 +325,10 @@ export default function InterviewSetupPage() {
                       key={diff.id}
                       type="button"
                       onClick={() => setDifficulty(diff.id)}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-mono text-center transition-colors cursor-pointer ${
+                      className={`py-2 px-3 rounded-lg text-[13px] font-medium text-center transition-colors cursor-pointer ${
                         isSelected
-                          ? "bg-[#211A16] text-[#F7F5F0] font-medium"
-                          : "bg-white border border-[#E2DDD3] text-[#5C544C] hover:text-[#211A16] hover:border-[#211A16]/40"
+                          ? "bg-[#211A16] border border-[#211A16] text-[#F7F5F0]"
+                          : "bg-[#FFFFFF] border border-[#E2DDD3] text-[#5C544C] hover:bg-[#EFECE4] hover:text-[#211A16]"
                       }`}
                     >
                       {diff.label}
@@ -368,18 +337,8 @@ export default function InterviewSetupPage() {
                 })}
               </div>
             </AdaptiveSlider>
-          </div>
 
-          {/* Section 3: Pacing & Question Volume */}
-          <div className="bg-white border border-[#D8D2C5] rounded-xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-[#E2DDD3]">
-              <Sliders className="w-4 h-4 text-[#211A16]" strokeWidth={1.5} />
-              <h2 className="text-xs font-mono font-medium text-[#211A16]">
-                03 · Session pacing &amp; volume
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EDE8DF]">
               <AdaptiveSlider
                 variant="espresso"
                 label="Question count"
@@ -406,59 +365,72 @@ export default function InterviewSetupPage() {
                 dotsCount={5}
               />
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Right Column: Hardware Pre-Flight Cockpit */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-[#D8D2C5] rounded-lg p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD3]">
-              <div className="flex items-center gap-2">
-                <Video className="w-4 h-4 text-[#211A16]" />
-                <h3 className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#211A16]">
-                  Hardware Readiness
-                </h3>
+        {/* Right 5 Columns: Live Camera & Microphone Check Panel + Launch Card */}
+        <div className="xl:col-span-5 xl:sticky xl:top-20 flex flex-col gap-6">
+          <section className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-[#EDE8DF] pb-4">
+              <div className="flex flex-col gap-1">
+                <span className="font-mono text-xs text-[#A64B2A] uppercase">
+                  03 · Hardware
+                </span>
+                <h2 className="font-studio-display text-[24px] font-semibold text-[#211A16]">
+                  Camera &amp; microphone
+                </h2>
               </div>
-
-              <Badge
-                variant={hasPermission ? "success" : "warning"}
-                size="sm"
-                hasDot
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full bg-[#FFFFFF] border border-[#EDE8DF] px-2.5 py-0.5 font-mono text-xs ${
+                  hasPermission ? "text-[#2A6A4E]" : "text-[#9E651E]"
+                }`}
               >
-                {hasPermission ? "READY" : "CHECK REQUIRED"}
-              </Badge>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    hasPermission ? "bg-[#2A6A4E]" : "bg-[#9E651E]"
+                  }`}
+                />
+                {hasPermission ? "Granted" : "Check"}
+              </span>
             </div>
 
-            {/* Video Preview Box */}
-            <div className="relative aspect-video w-full bg-[#FAF9F5] rounded-lg overflow-hidden border border-[#D8D2C5] flex items-center justify-center">
-              {/* Always keep video element mounted so MediaStream never drops */}
+            {/* Live Camera Preview Frame with Studio Reticle Brackets */}
+            <div className="relative rounded-xl bg-[#211A16] overflow-hidden border border-[#211A16] aspect-video flex items-center justify-center">
               <video
                 ref={videoPreviewRef}
                 autoPlay
                 playsInline
                 muted
                 className={`w-full h-full object-cover transform -scale-x-100 transition-opacity duration-200 ${
-                  videoEnabled && stream ? "opacity-100 block" : "opacity-0 hidden"
+                  videoEnabled && stream ? "opacity-95 block" : "opacity-0 hidden"
                 }`}
               />
 
-              {/* Disabled / Standby Overlay */}
               {(!videoEnabled || !stream) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center space-y-2 p-4 bg-[#FAF9F5]">
-                  <div className="w-10 h-10 rounded-full bg-[#EFECE4] border border-[#D8D2C5] text-[#6B635B] flex items-center justify-center">
-                    <CameraOff className="w-5 h-5 text-[#6B635B]" />
-                  </div>
-                  <p className="text-xs text-[#6B635B] font-mono">
-                    {!videoEnabled ? "Camera muted" : "Initializing camera feed..."}
-                  </p>
+                <div className="absolute inset-0 bg-[#211A16] flex flex-col items-center justify-center gap-2 p-4 text-center">
+                  <CameraOff className="w-7 h-7 text-[#EFECE4]" strokeWidth={1.5} />
+                  <span className="text-[13px] font-medium text-[#F7F5F0]">
+                    {!videoEnabled ? "Camera preview paused" : "Initializing camera feed..."}
+                  </span>
+                  <span className="text-[12px] text-[#EFECE4]/80">
+                    Enable camera to verify framing before entering.
+                  </span>
                 </div>
               )}
 
-              {/* Status Badge Overlay */}
-              <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 bg-[#211A16]/90 text-[#F7F5F0] px-2.5 py-1 rounded text-[10px] font-mono backdrop-blur-xs z-10">
+              {/* Studio Framing Reticle Brackets */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-3">
+                <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-white/40 rounded-tl-sm" />
+                <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-white/40 rounded-tr-sm" />
+                <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-white/40 rounded-bl-sm" />
+                <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-white/40 rounded-br-sm" />
+              </div>
+
+              {/* Bottom Overlay HUD */}
+              <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-[#FFFFFF]/90 border border-[#E2DDD3] px-2.5 py-1 font-mono text-[11px] text-[#211A16] z-10">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    videoEnabled && stream ? "bg-emerald-400 animate-pulse" : "bg-zinc-400"
+                    videoEnabled && stream ? "bg-[#2A6A4E] animate-pulse" : "bg-[#766E65]"
                   }`}
                 />
                 <span>{videoEnabled && stream ? "LIVE FEED" : "CAMERA MUTED"}</span>
@@ -473,17 +445,19 @@ export default function InterviewSetupPage() {
             )}
 
             {/* Microphone Activity Meter */}
-            <div className="space-y-1.5 p-3.5 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg">
+            <div className="space-y-1.5 p-3.5 bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#6B635B] font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-[#5C544C] font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5">
                   <Mic className="w-3.5 h-3.5 text-[#211A16]" />
                   Mic Input Level
                 </span>
-                <span className="text-[#211A16] font-mono text-[11px] font-medium">{audioLevel}%</span>
+                <span className="text-[#211A16] font-mono text-[11px] font-medium tabular-nums">
+                  {audioLevel}%
+                </span>
               </div>
-              <div className="w-full bg-[#EFECE4] rounded-full h-2 overflow-hidden p-0.5 border border-[#D8D2C5]">
+              <div className="w-full bg-[#EFECE4] rounded-full h-2 overflow-hidden p-0.5 border border-[#E2DDD3]">
                 <div
-                  className="h-full rounded-full bg-[#211A16] transition-all duration-75"
+                  className="h-full rounded-full bg-[#A64B2A] transition-all duration-75"
                   style={{ width: `${Math.min(100, audioLevel * 1.5)}%` }}
                 />
               </div>
@@ -496,7 +470,7 @@ export default function InterviewSetupPage() {
                 size="sm"
                 onClick={toggleVideo}
                 leftIcon={videoEnabled ? Camera : CameraOff}
-                className="text-[11px]"
+                className="text-xs"
               >
                 {videoEnabled ? "Camera ON" : "Camera OFF"}
               </Button>
@@ -506,52 +480,56 @@ export default function InterviewSetupPage() {
                 size="sm"
                 onClick={toggleAudio}
                 leftIcon={audioEnabled ? Mic : MicOff}
-                className="text-[11px]"
+                className="text-xs"
               >
                 {audioEnabled ? "Mic ON" : "Mic Muted"}
               </Button>
             </div>
 
             {/* Session Config Blueprint Box */}
-            <div className="p-4 bg-[#FAF9F5] border border-[#D8D2C5] rounded-lg space-y-2">
-              <p className="font-mono text-[10.5px] uppercase tracking-wider text-[#968E85] font-semibold">
+            <div className="p-4 bg-[#FFFFFF] border border-[#EDE8DF] rounded-xl space-y-2">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#766E65] font-medium">
                 Pre-Flight Blueprint Summary
               </p>
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[#E2DDD3]">
+              <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#EDE8DF]">
                 <div>
-                  <span className="text-[#968E85] text-[11px] font-mono">Round:</span>{" "}
-                  <p className="font-semibold text-[#211A16]">{interviewType}</p>
+                  <span className="text-[#766E65] text-[11px] font-mono">Round:</span>
+                  <p className="font-medium text-[#211A16]">{interviewType}</p>
                 </div>
                 <div>
-                  <span className="text-[#968E85] text-[11px] font-mono">Rigor:</span>{" "}
-                  <p className="font-semibold text-[#211A16]">{difficulty.replace("_", " ")}</p>
+                  <span className="text-[#766E65] text-[11px] font-mono">Rigor:</span>
+                  <p className="font-medium text-[#211A16]">{difficulty.replace("_", " ")}</p>
                 </div>
                 <div>
-                  <span className="text-[#968E85] text-[11px] font-mono">Questions:</span>{" "}
-                  <p className="font-semibold text-[#211A16]">{questionCount} Blueprints</p>
+                  <span className="text-[#766E65] text-[11px] font-mono">Questions:</span>
+                  <p className="font-medium text-[#211A16] tabular-nums">{questionCount} Questions</p>
                 </div>
                 <div>
-                  <span className="text-[#968E85] text-[11px] font-mono">Time Limit:</span>{" "}
-                  <p className="font-semibold text-[#211A16]">{durationMinutes} Mins</p>
+                  <span className="text-[#766E65] text-[11px] font-mono">Time Limit:</span>
+                  <p className="font-medium text-[#211A16] tabular-nums">{durationMinutes} Mins</p>
                 </div>
               </div>
             </div>
 
             {/* Launch CTA */}
-            <Button
+            <button
               type="button"
-              variant="primary"
-              size="lg"
               onClick={handleLaunchSession}
-              isLoading={isLaunching}
-              leftIcon={Play}
-              className="w-full py-4 text-xs sm:text-[13px] tracking-[0.14em] font-semibold"
+              disabled={isLaunching}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A64B2A] hover:bg-[#8C3D21] text-[#FFFFFF] px-6 py-3.5 text-[14px] font-medium transition-colors duration-150 disabled:opacity-60 cursor-pointer"
             >
-              Enter Live Interview Room
-            </Button>
-          </div>
+              {isLaunching ? (
+                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.8} />
+              ) : (
+                <Play className="w-4 h-4 fill-current" strokeWidth={1.6} />
+              )}
+              <span>
+                {isLaunching ? "Preparing Studio Room..." : "Enter Live Interview Room"}
+              </span>
+            </button>
+          </section>
         </div>
       </div>
-    </PageContainer>
+    </div>
   );
 }
