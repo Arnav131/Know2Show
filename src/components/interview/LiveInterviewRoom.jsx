@@ -837,304 +837,222 @@ export default function LiveInterviewRoom({ initialSession }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#211A16] flex flex-col selection:bg-[#211A16] selection:text-[#F7F5F0]">
-      {/* Top Status Bar (Dedicated Live Room Navigation) */}
-      <header className="sticky top-0 z-30 w-full bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#E2DDD3]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          {/* Brand & Round Metadata */}
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 group select-none"
-            >
-              <div className="w-5 h-4 rounded-[3px] bg-[#211A16] flex items-center justify-center gap-0.5 shrink-0">
-                <span className="w-0.5 h-0.5 rounded-full bg-[#F7F5F0]" />
-                <span className="w-0.5 h-0.5 rounded-full bg-[#F7F5F0]" />
-              </div>
-              <span className="text-xs font-bold tracking-[0.14em] text-[#211A16]">
-                KNOW2SHOW
-              </span>
-            </Link>
-            <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider text-[#6B635B] bg-[#EFECE4] px-2 py-0.5 rounded border border-[#E2DDD3]">
-              ROUND: {session?.interviewType || "MIXED"}
+    <div className="min-h-screen bg-[#EFECE4] text-[#211A16] flex flex-col font-studio-body selection:bg-[#A64B2A] selection:text-[#FFFFFF]">
+      {/* Minimal Immersion Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#FFFFFF] border-b border-[#E2DDD3] px-4 md:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A64B2A]"
+          >
+            <span className="w-7 h-7 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center font-mono text-xs font-medium shrink-0">
+              K2
             </span>
+            <span className="text-[16px] font-semibold text-[#211A16] whitespace-nowrap">
+              Know2Show
+            </span>
+          </Link>
+          <span className="hidden sm:inline text-[#E2DDD3]" aria-hidden="true">
+            /
+          </span>
+          <span className="hidden md:inline font-mono text-xs text-[#5C544C] truncate">
+            {session?.interviewType || "Mixed"} · {session?.difficulty || "MEDIUM"}
+          </span>
+          <span
+            className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+              wsConnected
+                ? "bg-[#E6F4EA] text-[#2A6A4E] border-[#CEEAD6]"
+                : "bg-[#FAF1E4] text-[#9E651E] border-[#EBD7BE]"
+            }`}
+          >
             <span
-              className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border ${
-                wsConnected
-                  ? "bg-[#E6F4EA] text-[#137333] border-[#CEEAD6]"
-                  : "bg-[#FEF7E0] text-[#B06000] border-[#FEEFC3]"
+              className={`w-1.5 h-1.5 rounded-full ${
+                wsConnected ? "bg-[#2A6A4E]" : "bg-[#9E651E] animate-pulse"
               }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  wsConnected ? "bg-[#137333]" : "bg-[#B06000] animate-pulse"
-                }`}
-              />
-              {wsConnected ? "ENGINE LIVE" : "CONNECTING"}
+            />
+            {wsConnected ? "Engine Live" : "Connecting"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 min-w-0">
+          {isVideoRecording && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#9B2C2C]/10 border border-[#9B2C2C]/20 rounded-full text-[11px] font-mono text-[#9B2C2C] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[#9B2C2C] animate-pulse" />
+              <span className="hidden sm:inline">REC</span>
             </span>
-          </div>
+          )}
 
-          {/* Center Progress Indicator */}
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-xs font-mono tabular-nums text-[#211A16] font-medium">
-              Question {currentQuestionNumber} of {totalQuestions}
-            </span>
-            <div className="w-28 sm:w-36 bg-[#E2DDD3] h-1 rounded-full overflow-hidden">
-              <div
-                className="bg-[#211A16] h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F5] border border-[#E2DDD3] px-3 py-1 font-mono text-xs text-[#211A16] tabular-nums whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#A64B2A]" />
+            {formatTime(questionSeconds)}
+          </span>
 
-          {/* Right Timer, REC indicator & Exit Action */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* Active Live Recording Status Badge */}
-            {isVideoRecording && (
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#9B2C2C]/10 border border-[#9B2C2C]/20 rounded text-[10px] font-mono text-[#9B2C2C] font-semibold">
-                <span className="w-2 h-2 rounded-full bg-[#9B2C2C] animate-pulse" />
-                <span className="hidden sm:inline">REC</span>
-              </div>
-            )}
-
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#FAF9F5] border border-[#E2DDD3] rounded-md text-xs font-mono tabular-nums text-[#211A16]">
-              <Clock className="w-3.5 h-3.5 text-[#5C544C]" strokeWidth={1.5} />
-              <span>{formatTime(questionSeconds)}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => router.push("/dashboard")}
-              className="text-xs font-mono text-[#5C544C] hover:text-[#9B2C2C] px-2 py-1 rounded transition-colors cursor-pointer"
-            >
-              Exit
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            className="rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] hover:bg-[#EFECE4] text-[#211A16] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+          >
+            End Session
+          </button>
         </div>
       </header>
 
-      {/* Main Cockpit Layout (2 Balanced Columns) */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Active Question Hero & Persona (6 Cols) */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* Active Question Hero Card */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-5 sm:p-6.5 space-y-4.5">
-            {/* Metadata Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-[#E2DDD3]/60 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-semibold tracking-wider text-[#968E85] uppercase">
-                  {activeQuestion?.isFollowUp
-                    ? "DEEP-DIVE PROBE"
-                    : `QUESTION ${String(currentQuestionIndex + 1).padStart(
-                      2,
-                      "0"
-                    )}`}
+      {/* Main Studio Layout (7-Col Prompt/Response + 5-Col Candidate Studio) */}
+      <main className="flex-1 w-full max-w-[1320px] mx-auto p-5 md:p-8 grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+        {/* Left 7 Columns: Prompt -> Transcript -> Answer Dock */}
+        <div className="xl:col-span-7 flex flex-col gap-6">
+          {/* Section 1: AI Interviewer Question Card */}
+          <section
+            aria-label="Current interview question"
+            className="rounded-xl bg-[#FFFFFF] border border-[#E2DDD3] shadow-sm overflow-hidden"
+          >
+            <div className="bg-[#FAF9F5] border-b border-[#EDE8DF] px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-[#A64B2A]" />
+                <span className="font-mono text-xs text-[#211A16] uppercase">
+                  01 · {activeQuestion?.isFollowUp ? "Deep-Dive Probe" : "Interviewer Prompt"}
                 </span>
                 {activeQuestion?.category && (
-                  <span className="text-[10px] font-mono font-medium uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#EFECE4] text-[#211A16] border border-[#E2DDD3]">
+                  <span className="rounded-full bg-[#EFECE4] border border-[#E2DDD3] px-2.5 py-0.5 font-mono text-[11px] text-[#5C544C]">
                     {activeQuestion.category}
                   </span>
                 )}
               </div>
-
-              <span className="text-[10px] font-mono font-medium uppercase tracking-wider px-2.5 py-0.5 rounded border border-[#E2DDD3] bg-[#EFECE4] text-[#6B635B]">
-                {activeQuestion?.difficulty || session?.difficulty || "MEDIUM"}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs text-[#5C544C] tabular-nums whitespace-nowrap">
+                  Question {currentQuestionNumber} of {totalQuestions}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF] border border-[#E2DDD3] px-2.5 py-0.5 font-mono text-xs text-[#211A16] tabular-nums whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 text-[#A64B2A]" strokeWidth={1.6} />
+                  <span>{formatTime(questionSeconds)}</span>
+                </span>
+              </div>
             </div>
 
-            {/* Question Text Prompt */}
-            <div className="space-y-2.5 py-1">
-              <h2 className="text-lg sm:text-[20px] font-normal text-[#211A16] leading-[1.6] tracking-tight select-text">
+            {/* Terracotta Progress Track */}
+            <div className="w-full h-1 bg-[#EFECE4]">
+              <div
+                className="h-full bg-[#A64B2A] transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+
+            {/* Calm Editorial Prompt Body */}
+            <div className="p-6 md:p-7 space-y-4">
+              <h1 className="font-studio-display text-[22px] sm:text-[26px] font-medium text-[#211A16] leading-[1.45] text-balance select-text">
                 {activeQuestion?.questionText ||
                   "Please outline your structural approach to addressing this technical challenge."}
-              </h2>
+              </h1>
 
               {activeQuestion?.focusTopic && (
-                <div className="text-[11.5px] font-mono text-[#6B635B] pt-1.5">
-                  <span className="text-[#968E85] uppercase font-medium">FOCUS TOPIC:</span>{" "}
+                <div className="font-mono text-xs text-[#5C544C]">
+                  <span className="text-[#766E65] uppercase">Focus Topic:</span>{" "}
                   <span className="text-[#211A16] font-medium">
                     {activeQuestion.focusTopic}
                   </span>
                 </div>
               )}
-            </div>
 
-            {/* AI Voice Synthesis / Audio Bar */}
-            <div className="pt-2 border-t border-[#E2DDD3]/60 flex items-center justify-between">
-              {isSpeaking || isKokoroSpeaking ? (
-                <div className="flex items-center gap-2 py-1 px-3 bg-[#EFECE4] border border-[#E2DDD3] rounded-md text-[11px] font-mono text-[#211A16] w-full justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#A64B2A]" />
-                    <span>
-                      {isKokoroSpeaking ? "Kokoro AI speaking..." : "Speaking prompt..."}
-                    </span>
+              {/* AI Voice Synthesis / Audio Bar */}
+              <div className="pt-3 border-t border-[#EDE8DF] flex items-center justify-between">
+                {isSpeaking || isKokoroSpeaking ? (
+                  <div className="flex items-center gap-2 py-1.5 px-3 bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg text-xs font-mono text-[#211A16] w-full justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#A64B2A] animate-pulse" />
+                      <span>
+                        {isKokoroSpeaking ? "Kokoro AI speaking..." : "Speaking prompt..."}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cancelSpeech();
+                        stopKokoroPlayback();
+                      }}
+                      className="text-[11px] font-mono uppercase tracking-wider text-[#766E65] hover:text-[#211A16] cursor-pointer"
+                    >
+                      Mute
+                    </button>
                   </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      cancelSpeech();
-                      stopKokoroPlayback();
-                    }}
-                    className="text-[10px] font-mono uppercase tracking-wider text-[#968E85] hover:text-[#211A16]"
+                    onClick={handleReplayQuestion}
+                    className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#5C544C] hover:text-[#211A16] transition-colors cursor-pointer"
                   >
-                    MUTE
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Replay Question Audio</span>
                   </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleReplayQuestion}
-                  className="inline-flex items-center gap-1.5 text-[10.5px] font-mono tracking-wider uppercase text-[#6B635B] hover:text-[#211A16] transition-colors"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span>REPLAY QUESTION AUDIO</span>
-                </button>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Real-time Turn Feedback Drawer */}
-          {transcriptHistory.length > 0 && (
-            <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-4">
+          {/* Section 2: Past Turns & Live Transcript */}
+          {(transcriptHistory.length > 0 || isListening || isVoiceStreaming) && (
+            <section
+              aria-label="Live transcript and past turns"
+              className="rounded-xl bg-[#FFFFFF] border border-[#E2DDD3] shadow-sm overflow-hidden"
+            >
               <button
                 type="button"
                 onClick={() => setShowHistory(!showHistory)}
-                className="w-full flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[#6B635B] hover:text-[#211A16] transition-colors"
+                className="w-full bg-[#FAF9F5] border-b border-[#EDE8DF] px-6 py-3.5 flex items-center justify-between gap-2 text-left cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5 text-[#6B635B]" />
-                  PAST TURNS & AI EVALUATION ({transcriptHistory.length})
-                </span>
-                {showHistory ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[#968E85]" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[#968E85]" />
-                )}
+                <div className="flex items-center gap-2.5">
+                  <Layers className="w-4 h-4 text-[#5C544C]" strokeWidth={1.6} />
+                  <span className="font-mono text-xs text-[#211A16] uppercase">
+                    02 · Transcript &amp; Turn Audit ({transcriptHistory.length})
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {(isListening || isVoiceStreaming) && (
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#2A6A4E]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#2A6A4E]" />
+                      Listening
+                    </span>
+                  )}
+                  {showHistory ? (
+                    <ChevronUp className="w-4 h-4 text-[#766E65]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#766E65]" />
+                  )}
+                </div>
               </button>
 
-              {showHistory && (
-                <div className="mt-3 space-y-2.5 pt-3 border-t border-[#E2DDD3]/60 max-h-56 overflow-y-auto pr-1">
+              {showHistory && transcriptHistory.length > 0 && (
+                <div className="p-5 space-y-3 max-h-60 overflow-y-auto">
                   {transcriptHistory.map((t, idx) => (
                     <div
                       key={idx}
-                      className="p-3 bg-[#EFECE4] border border-[#E2DDD3] rounded-md space-y-1 text-xs"
+                      className="rounded-lg bg-[#FAF9F5] border border-[#EDE8DF] p-3.5 space-y-1 text-xs"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-[#211A16] truncate max-w-[240px]">
+                      <div className="flex items-center justify-between font-mono">
+                        <span className="font-medium text-[#211A16] truncate max-w-[260px]">
                           Turn #{t.turnIndex || idx + 1}: {t.questionText}
                         </span>
-                        <span className="font-mono text-xs font-semibold text-[#211A16]">
+                        <span className="font-semibold text-[#A64B2A] tabular-nums">
                           {t.score}%
                         </span>
                       </div>
-                      <p className="text-[#6B635B] text-[11.5px] italic line-clamp-2 leading-relaxed">
+                      <p className="text-[#5C544C] italic line-clamp-2 leading-relaxed">
                         {t.feedback}
                       </p>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
           )}
-        </div>
 
-        {/* Right Column: Live Video + Candidate Response Center (6 Cols) */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* Live User Video Presence Card */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-3.5 sm:p-4 space-y-3">
-            <div className="relative aspect-[16/9] w-full bg-[#EFECE4] rounded-md overflow-hidden border border-[#E2DDD3] flex items-center justify-center">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className={`w-full h-full object-cover transform -scale-x-100 transition-opacity duration-300 ${videoEnabled && stream
-                    ? "opacity-100 block"
-                    : "opacity-0 hidden"
-                  }`}
-              />
-
-              {(!videoEnabled || !stream) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-[#EFECE4] space-y-1.5">
-                  <div className="w-8 h-8 rounded-full bg-[#FAF9F5] border border-[#E2DDD3] text-[#968E85] flex items-center justify-center">
-                    <CameraOff className="w-4 h-4" />
-                  </div>
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-[#968E85]">
-                    Camera feed muted
-                  </p>
-                </div>
-              )}
-
-              {/* Video Overlay Status & Controls */}
-              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between z-10">
-                <div className="flex items-center gap-1.5 bg-[#211A16]/85 backdrop-blur-sm px-2.5 py-1 rounded text-[10px] font-mono uppercase tracking-wider text-[#F7F5F0]">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${isListening || isVoiceStreaming
-                        ? "bg-[#9B2C2C] animate-pulse"
-                        : audioEnabled
-                          ? "bg-[#2A6A4E]"
-                          : "bg-[#968E85]"
-                      }`}
-                  />
-                  <span>
-                    {isListening || isVoiceStreaming
-                      ? "Streaming Voice"
-                      : audioEnabled
-                        ? "Mic Active"
-                        : "Mic Muted"}
-                  </span>
-                </div>
-
-                {/* Media Hardware Controls */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={toggleVideo}
-                    className="p-1.5 rounded bg-[#FAF9F5]/90 hover:bg-white border border-[#E2DDD3] text-[#211A16] transition-colors"
-                    title={videoEnabled ? "Mute Camera" : "Enable Camera"}
-                  >
-                    {videoEnabled ? (
-                      <Camera className="w-3.5 h-3.5" />
-                    ) : (
-                      <CameraOff className="w-3.5 h-3.5 text-[#9B2C2C]" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleAudio}
-                    className="p-1.5 rounded bg-[#FAF9F5]/90 hover:bg-white border border-[#E2DDD3] text-[#211A16] transition-colors"
-                    title={audioEnabled ? "Mute Microphone" : "Enable Microphone"}
-                  >
-                    {audioEnabled ? (
-                      <Mic className="w-3.5 h-3.5" />
-                    ) : (
-                      <MicOff className="w-3.5 h-3.5 text-[#9B2C2C]" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Microphone Volume Meter */}
-            <div className="space-y-1 px-0.5">
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#968E85] uppercase">
-                <span>Microphone Level</span>
-                <span>{audioLevel}%</span>
-              </div>
-              <div className="w-full bg-[#E2DDD3] rounded-full h-1 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#211A16] transition-[width] duration-75"
-                  style={{ width: `${audioLevel}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Candidate Response Workspace Card */}
-          <div className="bg-[#FAF9F5] border border-[#E2DDD3] rounded-xl p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-center justify-between border-b border-[#E2DDD3]/60 pb-3">
-              <span className="text-xs font-medium text-[#5C544C]">
-                Candidate response
+          {/* Section 3: Answer Controls Dock */}
+          <section
+            aria-label="Answer controls"
+            className="rounded-xl bg-[#FFFFFF] border border-[#E2DDD3] shadow-sm overflow-hidden"
+          >
+            <div className="bg-[#FAF9F5] border-b border-[#EDE8DF] px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+              <span className="font-mono text-xs text-[#211A16] uppercase">
+                03 · Your Response
               </span>
 
               {(Boolean(stream && wsConnected) || sttSupported) && (
@@ -1142,128 +1060,239 @@ export default function LiveInterviewRoom({ initialSession }) {
                   type="button"
                   onClick={handleToggleVoice}
                   title="Use on-device speech recognition"
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer ${isListening || isVoiceStreaming
-                      ? "bg-[#9B2C2C] text-white border border-[#9B2C2C]"
-                      : "bg-[#211A16] text-[#F7F5F0] hover:bg-[#352B25] border border-[#211A16]"
-                    }`}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isListening || isVoiceStreaming
+                      ? "bg-[#9B2C2C] text-[#FFFFFF]"
+                      : "bg-[#211A16] text-[#F7F5F0] hover:bg-[#352B25]"
+                  }`}
                 >
                   {isListening || isVoiceStreaming ? (
                     <>
                       <Square className="w-3 h-3 fill-current" />
-                      <span>Stop recording</span>
+                      <span>Stop Recording</span>
                     </>
                   ) : (
                     <>
-                      <Mic className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      <span>Record locally</span>
+                      <Mic className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      <span>Record Locally</span>
                     </>
                   )}
                 </button>
               )}
             </div>
 
-            {/* Live Streaming Audio Indicator */}
-            {(isListening || isVoiceStreaming) && (
-              <div className="p-2.5 bg-[#EFECE4] border border-[#E2DDD3] rounded-lg text-xs text-[#211A16] flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9B2C2C] animate-pulse" />
-                  <span className="font-mono text-xs">
+            <div className="p-5 md:px-6 flex flex-col gap-4">
+              {(isListening || isVoiceStreaming) && (
+                <div className="rounded-lg bg-[#FAF9F5] border border-[#EDE8DF] border-l-2 border-l-[#A64B2A] px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-2 font-mono text-[#A64B2A]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#A64B2A] animate-pulse" />
                     {isVoiceStreaming
                       ? "Streaming 16kHz audio to Silero VAD + Whisper..."
                       : "Transcribing speech..."}
                   </span>
-                </span>
-                <span className="text-xs font-mono text-[#5C544C] max-w-[200px] truncate">
-                  {interimTranscript && `"${interimTranscript.slice(-35)}"`}
-                </span>
-              </div>
-            )}
-
-            {/* Answer Text Area */}
-            <div className="space-y-1.5">
-              <textarea
-                ref={answerTextareaRef}
-                value={answerDraft}
-                onChange={(e) => {
-                  if (responseStartedAtRef.current == null && e.target.value) {
-                    responseStartedAtRef.current = Date.now();
-                  }
-                  setAnswerDraft(e.target.value);
-                  setAnswerSource(isListening ? "mixed" : "typed");
-                }}
-                placeholder={
-                  sttSupported
-                    ? "Speak using on-device voice input, or type your answer here..."
-                    : "Type your answer here..."
-                }
-                rows={5}
-                disabled={isSubmitting}
-                className="w-full bg-white border border-[#E2DDD3] rounded-md p-3.5 text-sm sm:text-[14.5px] text-[#211A16] placeholder:text-[#968E85] focus:outline-none focus:border-[#211A16] focus:ring-1 focus:ring-[#211A16]/20 resize-none font-sans leading-relaxed"
-              />
-
-              {speechError && (
-                <p role="status" className="text-xs text-[#9B2C2C]">
-                  {speechError}
-                </p>
+                  <span className="font-mono text-[#5C544C] max-w-[200px] truncate italic">
+                    {interimTranscript && `"${interimTranscript.slice(-35)}"`}
+                  </span>
+                </div>
               )}
 
-              <div className="flex items-center justify-between text-[10.5px] font-mono text-[#968E85]">
-                <span>
-                  Words:{" "}
-                  {answerDraft.trim()
-                    ? answerDraft.trim().split(/\s+/).length
-                    : 0}
-                </span>
-                {answerDraft && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAnswerDraft("");
-                      setAnswerSource("typed");
-                      responseStartedAtRef.current = null;
-                      resetTranscript();
-                    }}
-                    className="hover:text-[#9B2C2C] transition-colors flex items-center gap-1 uppercase"
-                  >
-                    <RotateCcw className="w-3 h-3" /> Clear
-                  </button>
+              <div>
+                <textarea
+                  ref={answerTextareaRef}
+                  value={answerDraft}
+                  onChange={(e) => {
+                    if (responseStartedAtRef.current == null && e.target.value) {
+                      responseStartedAtRef.current = Date.now();
+                    }
+                    setAnswerDraft(e.target.value);
+                    setAnswerSource(isListening ? "mixed" : "typed");
+                  }}
+                  placeholder={
+                    sttSupported
+                      ? "Speak using on-device voice input, or type architectural trade-offs, formulas, or edge-case notes..."
+                      : "Type your answer here..."
+                  }
+                  rows={5}
+                  disabled={isSubmitting}
+                  className="w-full bg-[#FAF9F5] border border-[#E2DDD3] rounded-lg p-3.5 text-[14.5px] text-[#211A16] placeholder:text-[#766E65] focus:outline-none focus:border-[#A64B2A] focus:ring-1 focus:ring-[#A64B2A] resize-none leading-relaxed"
+                />
+
+                {speechError && (
+                  <p role="status" className="text-xs text-[#9B2C2C] mt-1.5">
+                    {speechError}
+                  </p>
                 )}
+
+                <div className="flex items-center justify-between text-xs font-mono text-[#766E65] mt-2">
+                  <span className="tabular-nums">
+                    Words:{" "}
+                    {answerDraft.trim()
+                      ? answerDraft.trim().split(/\s+/).length
+                      : 0}
+                  </span>
+                  {answerDraft && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnswerDraft("");
+                        setAnswerSource("typed");
+                        responseStartedAtRef.current = null;
+                        resetTranscript();
+                      }}
+                      className="hover:text-[#9B2C2C] transition-colors flex items-center gap-1 uppercase cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {submissionError && (
+                <div className="p-3 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-lg flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[#9B2C2C]" />
+                  {submissionError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSkipQuestion}
+                  disabled={isSubmitting}
+                  className="rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] hover:bg-[#EFECE4] text-[#211A16] px-4 py-2 text-[13px] font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                  <span>Skip Question</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSubmitAnswer}
+                  disabled={isSubmitting || !answerDraft.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#A64B2A] hover:bg-[#8C3D21] text-[#FFFFFF] px-5 py-2 text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isSubmitting ? "Evaluating..." : "Submit & Next"}</span>
+                </button>
               </div>
             </div>
+          </section>
+        </div>
 
-            {submissionError && (
-              <div className="p-3 bg-[#F9ECEC] border border-[#ECC8C8] text-[#9B2C2C] text-xs font-mono rounded-md flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#9B2C2C]" />
-                {submissionError}
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSkipQuestion}
-                disabled={isSubmitting}
-                className="w-full sm:w-auto text-[#6B635B] hover:text-[#211A16]"
-                leftIcon={SkipForward}
-              >
-                SKIP QUESTION
-              </Button>
-
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleSubmitAnswer}
-                disabled={isSubmitting || !answerDraft.trim()}
-                isLoading={isSubmitting}
-                className="w-full sm:w-auto py-3.5 text-xs sm:text-[13px] tracking-[0.14em] font-semibold"
-                rightIcon={Send}
-              >
-                {isSubmitting ? "EVALUATING..." : "SUBMIT ANSWER"}
-              </Button>
+        {/* Right 5 Columns: Calm Candidate Studio + Minimal Telemetry */}
+        <div className="xl:col-span-5 xl:sticky xl:top-20 flex flex-col gap-6">
+          <section
+            aria-label="Candidate webcam and telemetry"
+            className="rounded-xl bg-[#FFFFFF] border border-[#E2DDD3] shadow-sm overflow-hidden"
+          >
+            <div className="bg-[#FAF9F5] border-b border-[#EDE8DF] px-6 py-3.5 flex items-center justify-between gap-2">
+              <span className="font-mono text-xs text-[#211A16] uppercase">
+                04 · Candidate Studio
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#2A6A4E] whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#2A6A4E]" />
+                {audioEnabled ? "Optimal" : "Mic Muted"}
+              </span>
             </div>
-          </div>
+
+            <div className="p-6 flex flex-col gap-5">
+              <div className="relative rounded-xl bg-[#211A16] overflow-hidden border border-[#211A16] aspect-video flex items-center justify-center">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover transform -scale-x-100 transition-opacity duration-300 ${
+                    videoEnabled && stream ? "opacity-95 block" : "opacity-0 hidden"
+                  }`}
+                />
+
+                {(!videoEnabled || !stream) && (
+                  <div className="absolute inset-0 bg-[#211A16] flex flex-col items-center justify-center gap-2 p-4 text-center">
+                    <CameraOff className="w-6 h-6 text-[#EFECE4]" strokeWidth={1.5} />
+                    <span className="text-[13px] font-medium text-[#F7F5F0]">
+                      Camera Paused
+                    </span>
+                  </div>
+                )}
+
+                {/* Corner Framing Brackets */}
+                <div aria-hidden="true" className="pointer-events-none absolute inset-3">
+                  <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-white/40 rounded-tl-sm" />
+                  <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-white/40 rounded-tr-sm" />
+                  <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-white/40 rounded-bl-sm" />
+                  <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-white/40 rounded-br-sm" />
+                </div>
+
+                {/* Bottom Overlay Status & Controls */}
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between z-10">
+                  <div className="flex items-center gap-1.5 rounded-full bg-[#FFFFFF]/90 border border-[#E2DDD3] px-2.5 py-1 font-mono text-[11px] text-[#211A16]">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isListening || isVoiceStreaming
+                          ? "bg-[#9B2C2C] animate-pulse"
+                          : audioEnabled
+                          ? "bg-[#2A6A4E]"
+                          : "bg-[#766E65]"
+                      }`}
+                    />
+                    <span>
+                      {isListening || isVoiceStreaming
+                        ? "Streaming Voice"
+                        : audioEnabled
+                        ? "Mic Active"
+                        : "Mic Muted"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleVideo}
+                      className="p-1.5 rounded-full bg-[#FFFFFF]/90 hover:bg-[#FFFFFF] border border-[#E2DDD3] text-[#211A16] transition-colors cursor-pointer"
+                      title={videoEnabled ? "Mute Camera" : "Enable Camera"}
+                    >
+                      {videoEnabled ? (
+                        <Camera className="w-3.5 h-3.5" />
+                      ) : (
+                        <CameraOff className="w-3.5 h-3.5 text-[#9B2C2C]" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleAudio}
+                      className="p-1.5 rounded-full bg-[#FFFFFF]/90 hover:bg-[#FFFFFF] border border-[#E2DDD3] text-[#211A16] transition-colors cursor-pointer"
+                      title={audioEnabled ? "Mute Microphone" : "Enable Microphone"}
+                    >
+                      {audioEnabled ? (
+                        <Mic className="w-3.5 h-3.5" />
+                      ) : (
+                        <MicOff className="w-3.5 h-3.5 text-[#9B2C2C]" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Microphone Volume Meter */}
+              <div className="space-y-1.5 p-3.5 bg-[#FAF9F5] border border-[#EDE8DF] rounded-xl">
+                <div className="flex items-center justify-between text-xs font-mono text-[#5C544C]">
+                  <span className="uppercase">Microphone Level</span>
+                  <span className="text-[#211A16] tabular-nums">{audioLevel}%</span>
+                </div>
+                <div className="w-full bg-[#EFECE4] rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#A64B2A] transition-[width] duration-75"
+                    style={{ width: `${audioLevel}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>

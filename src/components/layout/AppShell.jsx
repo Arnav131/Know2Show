@@ -32,13 +32,11 @@ export function AppShell({ children, hideNavbar = false, className = "" }) {
   if (isWorkspaceRoute) {
     return (
       <WorkspaceProvider>
-        <div className="min-h-screen bg-[#211A16] text-[#211A16] flex selection:bg-[#211A16] selection:text-[#F7F5F0]">
+        <div className="min-h-screen bg-[#EFECE4] text-[#211A16] p-4 md:p-5 flex flex-col lg:flex-row gap-5 selection:bg-[#A64B2A] selection:text-[#FFFFFF] font-studio-body">
           <AppSidebar />
-          <div className="flex-1 min-w-0 lg:p-2.5 lg:pl-0 flex flex-col">
-            <div className="flex-1 bg-[#F7F5F0] lg:rounded-2xl overflow-hidden flex flex-col border border-[#E2DDD3]/20">
-              <AppTopbar />
-              <main className={`flex-1 w-full ${className}`}>{children}</main>
-            </div>
+          <div className="flex-1 min-w-0 rounded-2xl bg-[#FFFFFF] border border-[#E2DDD3] flex flex-col overflow-hidden">
+            <AppTopbar />
+            <main className={`flex-1 w-full ${className}`}>{children}</main>
           </div>
         </div>
       </WorkspaceProvider>

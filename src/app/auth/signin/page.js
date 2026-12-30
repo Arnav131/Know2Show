@@ -4,9 +4,7 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, User, AlertCircle, Loader2, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
 import { registerSchema, loginSchema } from "@/lib/validations/auth";
 
 function AuthContent() {
@@ -14,12 +12,13 @@ function AuthContent() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/onboarding";
 
-  const [mode, setMode] = useState("signup"); // "signin" | "signup"
+  const [mode, setMode] = useState("signin"); // "signin" | "signup"
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
   });
+  const [showPassword, setShowPassword] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
@@ -89,7 +88,6 @@ function AuthContent() {
     setIsLoading(true);
 
     try {
-      // 1. Call Register API
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,7 +100,6 @@ function AuthContent() {
         throw new Error(data.error || "Failed to create account.");
       }
 
-      // 2. Auto Sign-In after successful registration
       const loginRes = await signIn("credentials", {
         redirect: false,
         email: formData.email,
@@ -123,174 +120,238 @@ function AuthContent() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F7F5F0] text-[#211A16] flex flex-col justify-between p-4 sm:p-6 py-10 sm:py-14 selection:bg-[#211A16] selection:text-[#F7F5F0]">
-      {/* Top Header / Branding */}
-      <div className="flex justify-center">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 group select-none"
-        >
-          <div className="w-6 h-5 rounded-[4px] bg-[#211A16] flex items-center justify-center gap-1 shrink-0 group-hover:bg-[#352B25] transition-colors duration-150">
-            <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
-            <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
-          </div>
-          <div className="flex flex-col text-left">
-            <span className="text-[15px] font-medium text-[#211A16] leading-none">
-              Know2Show
-            </span>
-            <span className="text-[11px] text-[#766E65] leading-tight mt-0.5">
-              Interview studio
-            </span>
-          </div>
-        </Link>
-      </div>
-
-      {/* Main Form Center Box */}
-      <div className="max-w-md w-full mx-auto my-auto space-y-6 pt-6 pb-6">
-        {/* Header Text */}
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#211A16]">
-            {mode === "signup" ? "Create your account" : "Sign in to Know2Show"}
-          </h1>
-          <p className="text-sm text-[#5C544C] max-w-sm mx-auto leading-relaxed">
-            {mode === "signup"
-              ? "Set up your candidate profile and start turn-by-turn interview replay."
-              : "Access your readiness dashboard, past recordings, and skill metrics."}
-          </p>
-        </div>
-
-        {/* Auth Card */}
-        <div className="bg-[#FFFFFF] border border-[#E2DDD3] rounded-xl p-6 sm:p-8 space-y-5">
-          {/* Mode Switcher Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-[#EFECE4] border border-[#E2DDD3] rounded-lg">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signup");
-                setServerError("");
-                setErrors({});
-              }}
-              className={`py-2 text-xs font-medium rounded-md transition-colors duration-150 cursor-pointer ${
-                mode === "signup"
-                  ? "bg-[#211A16] text-[#F7F5F0]"
-                  : "text-[#5C544C] hover:text-[#211A16]"
-              }`}
+    <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-between bg-[#F7F5F0] text-[#211A16] font-editorial-body selection:bg-[#A64B2A] selection:text-[#FFFFFF]">
+      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-12">
+        <section className="w-full max-w-md">
+          <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2DDD3] p-6 md:p-8 flex flex-col gap-6">
+            {/* Segmented Toggle: Sign In / Create Account */}
+            <div
+              className="rounded-xl bg-[#EFECE4] p-1 grid grid-cols-2 gap-1"
+              role="tablist"
+              aria-label="Authentication mode"
             >
-              Sign up
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signin");
-                setServerError("");
-                setErrors({});
-              }}
-              className={`py-2 text-xs font-medium rounded-md transition-colors duration-150 cursor-pointer ${
-                mode === "signin"
-                  ? "bg-[#211A16] text-[#F7F5F0]"
-                  : "text-[#5C544C] hover:text-[#211A16]"
-              }`}
-            >
-              Sign in
-            </button>
-          </div>
-
-          {/* Global Server Error Alert */}
-          {serverError && (
-            <div className="flex items-start gap-2.5 p-3.5 bg-[#F9ECEC] border border-[#ECC8C8] rounded-lg text-[#9B2C2C] text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#9B2C2C]" strokeWidth={1.5} />
-              <span className="leading-relaxed">{serverError}</span>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "signin"}
+                onClick={() => {
+                  setMode("signin");
+                  setErrors({});
+                  setServerError("");
+                }}
+                className={`rounded-lg px-4 py-2.5 text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#211A16] ${
+                  mode === "signin"
+                    ? "bg-[#211A16] text-[#F7F5F0]"
+                    : "text-[#5C544C] hover:text-[#211A16]"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "signup"}
+                onClick={() => {
+                  setMode("signup");
+                  setErrors({});
+                  setServerError("");
+                }}
+                className={`rounded-lg px-4 py-2.5 text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#211A16] ${
+                  mode === "signup"
+                    ? "bg-[#211A16] text-[#F7F5F0]"
+                    : "text-[#5C544C] hover:text-[#211A16]"
+                }`}
+              >
+                Create Account
+              </button>
             </div>
-          )}
 
-          {/* Form */}
-          <form onSubmit={mode === "signup" ? handleSignUp : handleSignIn} className="space-y-4">
-            {mode === "signup" && (
-              <Input
-                label="Full name"
-                type="text"
-                leftIcon={User}
-                value={formData.name}
-                onChange={(e) => handleInputChange("name", e.target.value)}
-                placeholder="Alex Johnson"
-                disabled={isLoading}
-                error={errors.name}
-              />
+            {/* Card Header */}
+            <div className="flex flex-col gap-1.5">
+              <h1 className="font-editorial-display text-[26px] font-semibold leading-tight text-[#211A16]">
+                {mode === "signin"
+                  ? "Sign in to Know2Show"
+                  : "Create your studio account"}
+              </h1>
+              <p className="text-[15px] text-[#5C544C]">
+                {mode === "signin"
+                  ? "Enter your workspace email and password to resume your sessions."
+                  : "Set up your candidate dossier and start calibrating your interview loops."}
+              </p>
+            </div>
+
+            {/* Server Error Banner */}
+            {serverError && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-[#9B2C2C]/30 bg-[#9B2C2C]/5 p-3.5 flex items-start gap-3"
+              >
+                <AlertCircle
+                  className="w-4 h-4 text-[#9B2C2C] shrink-0 mt-0.5"
+                  strokeWidth={1.6}
+                />
+                <p className="text-[13px] text-[#9B2C2C]">{serverError}</p>
+              </div>
             )}
 
-            <Input
-              label="Email address"
-              type="email"
-              leftIcon={Mail}
-              value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              placeholder="alex@example.com"
-              disabled={isLoading}
-              error={errors.email}
-            />
-
-            <Input
-              label="Password"
-              type="password"
-              leftIcon={Lock}
-              value={formData.password}
-              onChange={(e) => handleInputChange("password", e.target.value)}
-              placeholder="••••••••"
-              disabled={isLoading}
-              error={errors.password}
-            />
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="full"
-              isLoading={isLoading}
-              rightIcon={ArrowRight}
-              className="mt-2"
+            {/* Auth Form */}
+            <form
+              onSubmit={mode === "signin" ? handleSignIn : handleSignUp}
+              className="flex flex-col gap-5"
+              noValidate
             >
-              {isLoading
-                ? mode === "signup"
-                  ? "Creating account..."
-                  : "Signing in..."
-                : mode === "signup"
-                  ? "Create account & continue"
-                  : "Sign in"}
-            </Button>
-          </form>
+              {mode === "signup" && (
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="input-name"
+                    className="text-[13px] font-medium text-[#211A16]"
+                  >
+                    Full name
+                  </label>
+                  <input
+                    id="input-name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Maya Lin"
+                    value={formData.name}
+                    onChange={(e) => handleInputChange("name", e.target.value)}
+                    className="w-full rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] px-3.5 py-2.5 text-[15px] text-[#211A16] placeholder:text-[#766E65] focus:border-[#211A16] focus:outline-none focus:ring-1 focus:ring-[#211A16]"
+                  />
+                  {errors.name && (
+                    <p className="text-[13px] text-[#9B2C2C]">{errors.name}</p>
+                  )}
+                </div>
+              )}
 
-          {/* Bottom Switch Link */}
-          <p className="text-center text-xs text-[#5C544C] pt-3 border-t border-[#E2DDD3]">
-            {mode === "signup" ? "Already have an account?" : "Don't have an account?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === "signup" ? "signin" : "signup");
-                setServerError("");
-                setErrors({});
-              }}
-              className="text-[#211A16] hover:text-[#A64B2A] font-medium underline underline-offset-4 decoration-[#D8D2C5] hover:decoration-[#A64B2A] transition-colors ml-1 cursor-pointer"
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="input-email"
+                  className="text-[13px] font-medium text-[#211A16]"
+                >
+                  Work or personal email
+                </label>
+                <input
+                  id="input-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="maya@systems-eng.io"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange("email", e.target.value)}
+                  className="w-full rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] px-3.5 py-2.5 text-[15px] text-[#211A16] placeholder:text-[#766E65] focus:border-[#211A16] focus:outline-none focus:ring-1 focus:ring-[#211A16]"
+                />
+                {errors.email && (
+                  <p className="text-[13px] text-[#9B2C2C]">{errors.email}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="input-password"
+                    className="text-[13px] font-medium text-[#211A16]"
+                  >
+                    Password
+                  </label>
+                </div>
+                <div className="relative">
+                  <input
+                    id="input-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={
+                      mode === "signin" ? "current-password" : "new-password"
+                    }
+                    placeholder="Minimum 8 characters"
+                    value={formData.password}
+                    onChange={(e) =>
+                      handleInputChange("password", e.target.value)
+                    }
+                    className="w-full rounded-lg bg-[#FAF9F5] border border-[#E2DDD3] px-3.5 py-2.5 pr-11 text-[15px] text-[#211A16] placeholder:text-[#766E65] focus:border-[#211A16] focus:outline-none focus:ring-1 focus:ring-[#211A16]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#766E65] hover:text-[#211A16] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#211A16]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" strokeWidth={1.6} />
+                    ) : (
+                      <Eye className="w-4 h-4" strokeWidth={1.6} />
+                    )}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="text-[13px] text-[#9B2C2C]">{errors.password}</p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#211A16] text-[#F7F5F0] px-6 py-3 text-[14px] font-medium transition-colors duration-150 hover:bg-[#352B25] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#211A16] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+              >
+                {isLoading && (
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.8} />
+                )}
+                <span>
+                  {isLoading
+                    ? mode === "signin"
+                      ? "Signing in..."
+                      : "Creating account..."
+                    : mode === "signin"
+                    ? "Sign in to studio"
+                    : "Create studio account"}
+                </span>
+              </button>
+            </form>
+
+            <div className="pt-4 border-t border-[#EDE8DF] flex items-center justify-between font-mono text-xs text-[#766E65]">
+              <span>ENCRYPTED SESSION</span>
+              <span>K2 STUDIO</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[#E2DDD3] bg-[#F7F5F0] py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="text-[15px] font-semibold text-[#211A16]">
+              Know2Show
+            </span>
+            <span className="font-mono text-xs text-[#766E65]">
+              Adaptive Interview Studio
+            </span>
+          </div>
+          <div className="flex items-center gap-6 text-[13px] text-[#5C544C]">
+            <Link
+              href="/#methodology"
+              className="hover:text-[#211A16] transition-colors"
             >
-              {mode === "signup" ? "Sign in" : "Sign up"}
-            </button>
-          </p>
+              Methodology
+            </Link>
+            <Link
+              href="/#replay-audit"
+              className="hover:text-[#211A16] transition-colors"
+            >
+              Audit log
+            </Link>
+          </div>
         </div>
-      </div>
-
-      {/* Subtle Footer Caption */}
-      <div className="text-center">
-        <p className="text-xs text-[#766E65]">
-          Know2Show · Adaptive interview rehearsal & replay
-        </p>
-      </div>
-    </main>
+      </footer>
+    </div>
   );
 }
 
-export default function AuthPage() {
+export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center text-[#6B635B]">
+        <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center">
           <Loader2 className="w-6 h-6 animate-spin text-[#211A16]" />
         </div>
       }

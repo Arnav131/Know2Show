@@ -50,58 +50,63 @@ export function AppNavbar() {
     .substring(0, 2)
     .toUpperCase();
 
-  const navLinks = [
-    { label: "Dashboard", href: "/dashboard", active: pathname === "/dashboard" },
-    {
-      label: "Practice",
-      href: "/interview/setup",
-      active: pathname === "/interview/setup",
-    },
-    {
-      label: "Skills",
-      href: "/onboarding",
-      active: pathname === "/onboarding",
-    },
-    {
-      label: "History",
-      href: "/history",
-      active: pathname === "/history",
-    },
-  ];
+  const isPublicPage = pathname === "/" || pathname?.startsWith("/auth/");
+
+  const navLinks = isPublicPage
+    ? [
+        { label: "Methodology", href: "/#methodology", active: false },
+        { label: "Audit log", href: "/#replay-audit", active: false },
+        { label: "Rubrics", href: "/#tracks", active: false },
+      ]
+    : [
+        { label: "Dashboard", href: "/dashboard", active: pathname === "/dashboard" },
+        {
+          label: "Practice",
+          href: "/interview/setup",
+          active: pathname === "/interview/setup",
+        },
+        {
+          label: "Skills",
+          href: "/onboarding",
+          active: pathname === "/onboarding",
+        },
+        {
+          label: "History",
+          href: "/history",
+          active: pathname === "/history",
+        },
+      ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#E2DDD3]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+    <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#EDE8DF]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
         {/* Brand Logo */}
         <Link
-          href="/dashboard"
-          className="flex items-center gap-2.5 group select-none"
+          href={status === "authenticated" ? "/dashboard" : "/"}
+          className="flex items-center gap-2.5 group select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#211A16] rounded-sm"
         >
-          {/* Minimal dark icon box with two dots */}
-          <div className="w-6 h-5 rounded-[4px] bg-[#211A16] flex items-center justify-center gap-1 shrink-0 group-hover:bg-[#352B25] transition-colors">
-            <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
-            <span className="w-1 h-1 rounded-full bg-[#F7F5F0]" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[15px] font-medium text-[#211A16] leading-none">
-              Know2Show
-            </span>
-            <span className="text-[11px] text-[#766E65] leading-tight mt-0.5">
-              Interview studio
-            </span>
-          </div>
+          <span
+            className="w-7 h-7 rounded bg-[#211A16] text-[#F7F5F0] flex items-center justify-center font-mono text-xs font-medium shrink-0 group-hover:bg-[#352B25] transition-colors"
+            aria-hidden="true"
+          >
+            K2
+          </span>
+          <span className="font-editorial-body text-base font-semibold tracking-tight text-[#211A16]">
+            Know2Show
+          </span>
         </Link>
 
         {/* Center Navigation Links - Desktop */}
-        <nav className="hidden md:flex items-center gap-6 lg:gap-8">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8">
           {navLinks.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              className={`text-[13px] transition-colors duration-150 relative py-1 ${link.active
-                  ? "text-[#211A16] font-medium"
-                  : "text-[#766E65] hover:text-[#211A16]"
-                }`}
+              className={`font-editorial-body text-[13px] font-medium transition-colors duration-150 relative py-1 ${
+                link.active
+                  ? "text-[#211A16]"
+                  : "text-[#5C544C] hover:text-[#211A16]"
+              }`}
             >
               {link.label}
               {link.active && (
@@ -112,13 +117,32 @@ export function AppNavbar() {
         </nav>
 
         {/* Right CTA + Profile Area */}
-        <div className="flex items-center gap-3">
-          {/* Start Session CTA */}
+        <div className="flex items-center gap-4">
+          {status !== "authenticated" ? (
+            <Link
+              href="/auth/signin"
+              className={`font-editorial-body text-[13px] font-medium transition-colors duration-150 px-2 py-1.5 ${
+                pathname === "/auth/signin"
+                  ? "text-[#A64B2A]"
+                  : "text-[#211A16] hover:text-[#A64B2A]"
+              }`}
+            >
+              Sign in
+            </Link>
+          ) : (
+            <Link
+              href="/dashboard"
+              className="hidden sm:inline-flex font-editorial-body text-[13px] font-medium text-[#5C544C] hover:text-[#211A16] transition-colors px-2 py-1.5"
+            >
+              Workspace
+            </Link>
+          )}
+
           <Link
-            href="/interview/setup"
-            className="inline-flex items-center justify-center bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] text-[12px] font-medium px-4 py-2 rounded-lg transition-[background-color,transform] duration-150 active:scale-[0.98]"
+            href={status === "authenticated" ? "/interview/setup" : "/auth/signin"}
+            className="inline-flex items-center justify-center gap-2 rounded bg-[#211A16] hover:bg-[#352B25] text-[#F7F5F0] text-[14px] font-medium px-4 py-2 transition-colors duration-150 active:scale-[0.98]"
           >
-            Start session
+            <span>Begin audit</span>
           </Link>
 
           {/* User Profile Avatar / Dropdown */}

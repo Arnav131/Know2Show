@@ -89,15 +89,13 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="pb-16">
-      <PageContainer size="wide">
-        <InterviewHistoryProgress
-          sessions={sessions}
-          profile={profile}
-          loading={loading}
-          error={error}
-        />
-      </PageContainer>
+    <div className="p-6 md:p-8 pb-16">
+      <InterviewHistoryProgress
+        sessions={sessions}
+        profile={profile}
+        loading={loading}
+        error={error}
+      />
     </div>
   );
 }

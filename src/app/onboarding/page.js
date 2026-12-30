@@ -155,83 +155,119 @@ export default function OnboardingPage() {
   const currentStepMeta = STEP_TITLES[currentStep] || STEP_TITLES[1];
 
   return (
-    <PageContainer size="narrow" className="py-8 sm:py-10">
-      <div className="space-y-8 sm:space-y-9">
-        {/* Editorial Step Tracker */}
-        <StepIndicator
-          steps={STEPS}
-          currentStep={currentStep}
-          onStepClick={(step) => {
-            if (step < currentStep) {
+    <div className="w-full max-w-4xl mx-auto p-6 md:p-8 flex flex-col gap-6">
+      {/* Horizontal 3-Tab Step Bar */}
+      <StepIndicator
+        steps={STEPS}
+        currentStep={currentStep}
+        onStepClick={(step) => {
+          if (step < currentStep) {
+            setCurrentStep(step);
+            setErrors({});
+          }
+        }}
+      />
+
+      {/* Centered Header & Step Hierarchy */}
+      <div className="text-center space-y-1.5">
+        <p className="font-mono text-xs text-[#A64B2A] uppercase tracking-wide tabular-nums">
+          Step 0{currentStep} of 0{STEPS.length} · {STEPS[currentStep - 1]?.title}
+        </p>
+
+        <h2 className="font-studio-display text-[28px] sm:text-[34px] font-semibold leading-tight text-[#211A16]">
+          {currentStepMeta.title}
+        </h2>
+
+        <p className="text-[15px] text-[#5C544C] leading-relaxed max-w-2xl mx-auto">
+          {currentStepMeta.description}
+        </p>
+      </div>
+
+      {/* Dynamic Form Step Content */}
+      <div>
+        {currentStep === 1 && (
+          <CandidateProfileForm
+            data={profileData}
+            onChange={setProfileData}
+            onResumeParsed={setResumeAnalysisData}
+            errors={errors}
+            onNext={handleStep1Next}
+          />
+        )}
+
+        {currentStep === 2 && (
+          <TargetRoleForm
+            data={targetRoleData}
+            onChange={setTargetRoleData}
+            onJdParsed={setJdAnalysisData}
+            errors={errors}
+            onBack={() => {
+              setCurrentStep(1);
+              setErrors({});
+            }}
+            onNext={handleStep2Next}
+          />
+        )}
+
+        {currentStep === 3 && (
+          <OnboardingSummaryCard
+            profileData={profileData}
+            targetRoleData={targetRoleData}
+            onGoToStep={(step) => {
               setCurrentStep(step);
               setErrors({});
-            }
-          }}
-        />
-
-        {/* Header & Step Hierarchy */}
-        <div className="text-center space-y-2">
-          <p className="text-xs font-mono text-[#766E65] tabular-nums">
-            Step 0{currentStep} of 0{STEPS.length} · {STEPS[currentStep - 1]?.title}
-          </p>
-
-          <h1 className="text-2xl sm:text-3xl font-medium text-[#211A16] tracking-tight">
-            {currentStepMeta.title}
-          </h1>
-
-          <p className="text-sm text-[#5C544C] leading-relaxed max-w-lg mx-auto">
-            {currentStepMeta.description}
-          </p>
-        </div>
-
-        {/* Dynamic Form Step Content */}
-        <div>
-          {currentStep === 1 && (
-            <CandidateProfileForm
-              data={profileData}
-              onChange={setProfileData}
-              onResumeParsed={setResumeAnalysisData}
-              errors={errors}
-              onNext={handleStep1Next}
-            />
-          )}
-
-          {currentStep === 2 && (
-            <TargetRoleForm
-              data={targetRoleData}
-              onChange={setTargetRoleData}
-              onJdParsed={setJdAnalysisData}
-              errors={errors}
-              onBack={() => {
-                setCurrentStep(1);
-                setErrors({});
-              }}
-              onNext={handleStep2Next}
-            />
-          )}
-
-          {currentStep === 3 && (
-            <OnboardingSummaryCard
-              profileData={profileData}
-              targetRoleData={targetRoleData}
-              onGoToStep={(step) => {
-                setCurrentStep(step);
-                setErrors({});
-              }}
-              onBack={() => setCurrentStep(2)}
-              onSubmit={handleFinalSubmit}
-              isSubmitting={isSubmitting}
-              submitError={submitError}
-            />
-          )}
-        </div>
-
-        {/* Editorial Footer Note */}
-        <footer className="pt-6 border-t border-[#E2DDD3]/60 text-center text-xs font-mono text-[#766E65]">
-          Know2Show · Candidate profile setup
-        </footer>
+            }}
+            onBack={() => setCurrentStep(2)}
+            onSubmit={handleFinalSubmit}
+            isSubmitting={isSubmitting}
+            submitError={submitError}
+          />
+        )}
       </div>
-    </PageContainer>
+
+      {/* Bottom-Stacked Live Dossier Inspector */}
+      <section
+        aria-label="Live dossier inspector"
+        className="rounded-xl bg-[#FAF9F5] border border-[#E2DDD3] p-5 flex flex-col gap-4"
+      >
+        <div className="flex items-center justify-between border-b border-[#EDE8DF] pb-3">
+          <span className="font-mono text-xs text-[#A64B2A] uppercase tracking-wide">
+            Live Dossier
+          </span>
+          <span className="rounded-full bg-[#2A6A4E] text-[#FFFFFF] px-2.5 py-0.5 font-mono text-[11px]">
+            Syncing
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-[13px]">
+          <div className="flex flex-col gap-1">
+            <span className="text-[#5C544C]">Experience</span>
+            <span className="font-mono text-[#211A16] tabular-nums">
+              {profileData.experienceYears ?? 0} yrs
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[#5C544C]">Seniority</span>
+            <span className="font-mono text-[#211A16]">
+              {profileData.seniorityLevel || "MID"}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[#5C544C]">Target &amp; Bar</span>
+            <span className="font-mono text-[#211A16] truncate">
+              {targetRoleData.roleTitle || "Not set"} · {targetRoleData.companyType || "FAANG"}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[#5C544C]">Skills &amp; Resume</span>
+            <span className="font-mono text-[#2A6A4E]">
+              {profileData.skills?.length || 0} skills
+              {resumeAnalysisData ? " · Verified" : ""}
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
